@@ -248,6 +248,13 @@ function parsePrompt(txt){
   // intensity / coverage words
   if(/heavy|strong|intense|deep|rough/.test(low)){st.intensity=85;found.chips.push("heavy detail")}
   if(/subtle|light|soft|faint|delicate/.test(low)){st.intensity=35;found.chips.push("subtle detail")}
+  // age words: "old leather", "aged paper", "weathered wood" — ageing is
+  // heavier wear: detail intensity rises and a crack overlay bites deeper
+  if(/\b(old|aged|ageing|aging|antique|weathered)\b/.test(low)){
+    st.intensity=Math.max(st.intensity??60,78);
+    if((st.overlay||S.overlay)==="cracks")st.coverage=Math.max(st.coverage??45,68);
+    found.chips.push("aged — heavier wear"+((st.overlay||S.overlay)==="cracks"?" & deeper cracks":""));
+  }
   if(/full coverage|covered|dense/.test(low)){st.coverage=80;found.chips.push("dense overlay")}
   if(/sparse|few|minimal/.test(low)){st.coverage=25;found.chips.push("sparse overlay")}
   if(/large pattern|big pattern|large scale/.test(low)){st.scale=200;found.chips.push("large scale")}
@@ -261,7 +268,7 @@ function parsePrompt(txt){
   let rest=scan.replace(/#[0-9a-f]{3,6}/g," ");
   const allKeys=[];for(const [,keys] of FAM_KEYS)allKeys.push(...keys);for(const [,keys] of OV_KEYS)allKeys.push(...keys);
   allKeys.sort((a,b)=>b.length-a.length);for(const k of allKeys)rest=rest.split(k).join(" ");
-  rest=rest.replace(/(\d{3,5})\s*(?:x|×|by)\s*(\d{3,5})/g," ").replace(/seed\s*\d+/g," ").replace(/seamless|tileable|tiling|repeat|heavy|strong|intense|deep|rough|subtle|light|soft|faint|delicate|full coverage|covered|dense|sparse|few|minimal|large pattern|big pattern|large scale|fine pattern|small scale|tiny pattern|fine|grunge|dark|bright|pale|clean|crisp|portrait|square/g," ");
+  rest=rest.replace(/(\d{3,5})\s*(?:x|×|by)\s*(\d{3,5})/g," ").replace(/seed\s*\d+/g," ").replace(/seamless|tileable|tiling|repeat|heavy|strong|intense|deep|rough|subtle|light|soft|faint|delicate|full coverage|covered|dense|sparse|few|minimal|large pattern|big pattern|large scale|fine pattern|small scale|tiny pattern|fine|grunge|dark|bright|pale|clean|crisp|portrait|square|old|aged|ageing|aging|antique|weathered/g," ");
   const words=rest.replace(/[^a-z\s-]/g," ").split(/\s+/).filter(w=>w&&w.length>1&&!STOP.has(w));
   found.warn=[...new Set(words)];
   return {st,found};
