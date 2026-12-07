@@ -170,7 +170,7 @@ S=defaultState();
 /* ================= Prompt parser ================= */
 const FAM_KEYS=[["carbon fibre",["carbon fibre","carbon fiber","carbon"]],["rust",["rust","rusty","corroded","corrosion","oxidised","oxidized"]],["brushed metal",["brushed metal","metal","steel","aluminium","aluminum"]],["watercolour",["watercolour","watercolor","wash","water colour"]],["noise grain",["noise","grain","film grain","speckle"]],["foil",["foil","gold leaf","metallic leaf"]],["fabric",["fabric","linen","canvas cloth","textile","burlap","hessian"]],["leather",["leather","hide"]],["concrete",["concrete","cement","plaster"]],["marble",["marble"]],["stone",["stone","rock","granite","slate stone"]],["brick",["brick"]],["sand",["sand","sandy","beach sand"]],["wood",["wood","wooden","timber","oak","plank"]]];
 const OV_KEYS=[["ink splatter",["splatter","splash","ink drops","paint drops"]],["brush strokes",["brush stroke","brushstroke","paint stroke","brush"]],["scratches",["scratch","scratches","scratched"]],["distress",["distress","distressed","worn","grunge overlay","aged overlay"]],["dust",["dust","dust particles","specks"]],["vignette grunge",["vignette","dark edges","burnt edges"]],["halftone grain",["halftone","dot grain","print dots"]],["cracks",["crack","cracks","cracked","fissure"]]];
-const STOP=new Set(("a an the of with and in on for texture background overlay seamless tileable tiling repeat pattern stock photo image full frame surface material effect style look feel wall over spots spot create make generate design please me i want give show from to at by is it its very really just".split(" ")));
+const STOP=new Set(("a an the of with and in on for texture background overlay seamless tileable tiling repeat pattern stock photo image full frame surface material effect style look feel wall over spots spot create make generate design please me i want give show from to at by is it its very really just build self contained self-contained single single-file file html web app application website tool generator studio include includes ensure reliable turns into complete using used provides provide features feature functionality preview instant export png download combining combine textures overlays brushes".split(" ")));
 const FINISH_WORDS=["paint","shine","gloss","glossy","sheen","polish"];
 function parsePrompt(txt){
   let low=" "+txt.toLowerCase()+" ";const found={chips:[],warn:[]};const st={};
@@ -263,7 +263,7 @@ function parsePrompt(txt){
   allKeys.sort((a,b)=>b.length-a.length);for(const k of allKeys)rest=rest.split(k).join(" ");
   rest=rest.replace(/(\d{3,5})\s*(?:x|×|by)\s*(\d{3,5})/g," ").replace(/seed\s*\d+/g," ").replace(/seamless|tileable|tiling|repeat|heavy|strong|intense|deep|rough|subtle|light|soft|faint|delicate|full coverage|covered|dense|sparse|few|minimal|large pattern|big pattern|large scale|fine pattern|small scale|tiny pattern|fine|grunge|dark|bright|pale|clean|crisp|portrait|square/g," ");
   const words=rest.replace(/[^a-z\s-]/g," ").split(/\s+/).filter(w=>w&&w.length>1&&!STOP.has(w));
-  found.warn=[...new Set(words)].slice(0,8);
+  found.warn=[...new Set(words)];
   return {st,found};
 }
 /* ================= Refine parser ================= */
@@ -498,7 +498,7 @@ $("btnUndo").onclick=()=>{if(!undoStack.length)return;redoStack.push(JSON.string
 $("btnRedo").onclick=()=>{if(!redoStack.length)return;undoStack.push(JSON.stringify(S));restore(redoStack.pop())};
 $("btnGen").onclick=()=>{const {st,found}=parsePrompt($("prompt").value);snapshot();Object.assign(S,st);showChips(found);syncControls();renderLayers();renderStage()};
 $("btnRandom").onclick=()=>{snapshot();S.family=FAMILIES[Math.floor(Math.random()*FAMILIES.length)];S.overlay=OVERLAYS[Math.floor(Math.random()*OVERLAYS.length)];S.seed=1+Math.floor(Math.random()*99999);syncControls();renderLayers();renderStage()};
-function showChips(found){$("chips").innerHTML=found.chips.map(c=>`<span class="chip">${c}</span>`).join("");$("chipsWarn").innerHTML=found.warn.length?found.warn.map(c=>`<span class="chip warn">Not understood: ${c}</span>`).join(""):""}
+function showChips(found){$("chips").innerHTML=found.chips.map(c=>`<span class="chip">${c}</span>`).join("");$("chipsWarn").innerHTML=found.warn.length?found.warn.slice(0,8).map(c=>`<span class="chip warn">Not understood: ${c}</span>`).join("")+(found.warn.length>8?`<details class="chip warn" style="display:inline-block"><summary style="cursor:pointer">+${found.warn.length-8} more words not used</summary><span>${found.warn.slice(8).join(", ")}</span></details>`:""):""}
 $("btnRefine").onclick=()=>{const {st,changes}=parseRefine($("refine").value);
   if(!changes.length){$("refineMsg").textContent="I could not map that refine to a control — try words like: more rust, darker, less grain, bigger pattern, more coverage.";return}
   snapshot();Object.assign(S,st);$("refineMsg").textContent="Refine applied: "+changes.join(", ")+". Nothing else was changed.";syncControls();renderLayers();renderStage()};
