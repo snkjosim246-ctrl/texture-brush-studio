@@ -162,13 +162,13 @@ const COLOR_WORDS={red:"#b3312a",crimson:"#a31621",orange:"#d97c26",amber:"#d9a0
 /* ================= State ================= */
 const FAMILIES=["wood","brushed metal","rust","stone","concrete","leather","fabric","marble","sand","brick","carbon fibre","watercolour","foil","noise grain"];
 const OVERLAYS=["none","ink splatter","brush strokes","scratches","distress","dust","vignette grunge","halftone grain","cracks"];
-const FAM_LABEL={wood:"Wood", "brushed metal":"Brushed Metal", rust:"Rust / Corroded Metal", stone:"Stone", concrete:"Concrete", leather:"Leather", fabric:"Fabric / Linen", marble:"Marble", sand:"Sand", brick:"Brick Wall", "carbon fibre":"Carbon Fibre", watercolour:"Watercolour Wash", foil:"Gold Foil", "noise grain":"Film Grain / Noise"};
+const FAM_LABEL={wood:"Wood", "brushed metal":"Brushed Metal", rust:"Rust / Corroded Metal", stone:"Stone", concrete:"Concrete", leather:"Leather", fabric:"Fabric / Linen", marble:"Marble", sand:"Sand", brick:"Brick Wall", "carbon fibre":"Carbon Fibre", watercolour:"Watercolour Wash", foil:"Gold Foil", "noise grain":"Film Grain / Noise", paper:"Paper"};
 let S=null;
-function defaultState(){return {family:"wood",overlay:"none",base:"#8a5a2b",accent:"#5d3a17",detail:"#d9b078",ovColor:"#1c1a17",scale:100,intensity:60,coverage:45,seed:7,seamless:false,expW:6000,expH:4000,text:"",font:"Poppins",fmt:"png",
+function defaultState(){return {family:"wood",overlay:"none",wash:false,foilFx:false,base:"#8a5a2b",accent:"#5d3a17",detail:"#d9b078",ovColor:"#1c1a17",scale:100,intensity:60,coverage:45,seed:7,seamless:false,expW:6000,expH:4000,text:"",font:"Poppins",fmt:"png",
  layers:[{id:"overlay",name:"Overlay",visible:true,opacity:100},{id:"detail",name:"Detail / grain",visible:true,opacity:85},{id:"base",name:"Base texture",visible:true,opacity:100}]}}
 S=defaultState();
 /* ================= Prompt parser ================= */
-const FAM_KEYS=[["carbon fibre",["carbon fibre","carbon fiber","carbon"]],["rust",["rust","rusty","corroded","corrosion","oxidised","oxidized"]],["brushed metal",["brushed metal","metal","steel","aluminium","aluminum"]],["watercolour",["watercolour","watercolor","wash","water colour"]],["noise grain",["noise","grain","film grain","speckle"]],["foil",["foil","gold leaf","metallic leaf"]],["fabric",["fabric","linen","canvas cloth","textile","burlap","hessian"]],["leather",["leather","hide"]],["concrete",["concrete","cement","plaster"]],["marble",["marble"]],["stone",["stone","rock","granite","slate stone"]],["brick",["brick"]],["sand",["sand","sandy","beach sand"]],["wood",["wood","wooden","timber","oak","plank"]]];
+const FAM_KEYS=[["carbon fibre",["carbon fibre","carbon fiber","carbon"]],["rust",["rust","rusty","corroded","corrosion","oxidised","oxidized"]],["brushed metal",["brushed metal","metal","steel","aluminium","aluminum"]],["watercolour",["watercolour","watercolor","wash","water colour"]],["noise grain",["noise","grain","film grain","speckle"]],["foil",["foil","gold leaf","metallic leaf"]],["fabric",["fabric","linen","canvas cloth","textile","burlap","hessian"]],["leather",["leather","hide"]],["concrete",["concrete","cement","plaster"]],["marble",["marble"]],["stone",["stone","rock","granite","slate stone"]],["brick",["brick"]],["sand",["sand","sandy","beach sand"]],["wood",["wood","wooden","timber","oak","plank"]],["paper",["paper","cardstock","parchment"]]];
 const OV_KEYS=[["ink splatter",["splatter","splash","ink drops","paint drops"]],["brush strokes",["brush stroke","brushstroke","paint stroke","brush"]],["scratches",["scratch","scratches","scratched"]],["distress",["distress","distressed","worn","grunge overlay","aged overlay"]],["dust",["dust","dust particles","specks"]],["vignette grunge",["vignette","dark edges","burnt edges"]],["halftone grain",["halftone","dot grain","print dots"]],["cracks",["crack","cracks","cracked","fissure"]]];
 const STOP=new Set(("a an the of with and in on for texture background overlay seamless tileable tiling repeat pattern stock photo image full frame surface material effect style look feel wall over spots spot create make generate design please me i want give show from to at by is it its very really just build self contained self-contained single single-file file html web app application website tool generator studio include includes ensure reliable turns into complete using used provides provide features feature functionality preview instant export png download combining combine textures overlays brushes".split(" ")));
 const FINISH_WORDS=["paint","shine","gloss","glossy","sheen","polish"];
@@ -243,7 +243,14 @@ function parsePrompt(txt){
   if(pool[0]){st.base=pool[0].hex;found.chips.push("base "+pool[0].hex+(pool[0].name?" ("+pool[0].name+")":""))}
   if(pool[1]){st.accent=pool[1].hex;found.chips.push("accent "+pool[1].hex)}
   if(pool[2]){st.detail=pool[2].hex;found.chips.push("detail "+pool[2].hex)}
-  if(washHit&&st.base){st.base=hslAdj(st.base,0.05,-0.06);found.chips.push("watercolour wash over it (softened)")}
+  const fabricHit=famHits.find(h=>h.fam==="fabric");
+  if(washHit||(best&&best.fam==="watercolour"&&fabricHit)){
+    if(fabricHit&&best&&best.fam!=="fabric"){st.family="fabric"}
+    if(st.family==="fabric"){st.wash=true;found.chips.push("watercolour wash painted over the fabric")}
+    else if(washHit&&st.base){st.base=hslAdj(st.base,0.05,-0.06);found.chips.push("watercolour wash over it (softened)")}
+  }
+  const foilHit=famHits.find(h=>h.fam==="foil");
+  if(foilHit&&best&&best.fam!=="foil"&&/\boverlay\b/.test(low)){st.foilFx=true;found.chips.push("gold foil overlay")}
   if(exclDark&&st.base){const [r,g,b]=rgb(st.base);if((0.299*r+0.587*g+0.114*b)/255<0.25){st.base=hslAdj(st.base,0.25,0);found.chips.push("base lightened (no dark colours)")}}
   // intensity / coverage words
   if(/heavy|strong|intense|deep|rough/.test(low)){st.intensity=85;found.chips.push("heavy detail")}
@@ -323,6 +330,10 @@ function softBlob(ctx,x,y,r,col,alpha){const g=ctx.createRadialGradient(x,y,0,x,
 function wavyLine(ctx,w,y,rng,col,alpha,amp,lw){ctx.strokeStyle=rgba(col,alpha);ctx.lineWidth=lw;ctx.beginPath();let yy=y;ctx.moveTo(-10,yy);for(let i=0;i<=14;i++){const x=w*i/14;yy=y+Math.sin(x*0.01+rng()*6)*amp+(rng()-0.5)*amp;ctx.lineTo(x,yy)}ctx.stroke()}
 
 const BASE={
+ paper(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);
+   for(let i=0;i<12;i++)softBlob(c,r()*w,r()*h,w*(0.08+r()*0.2),r()<0.5?shade(S.base,0.94):shade(S.base,1.05),0.10);
+   speckle(c,w,h,r,2400,[shade(S.base,0.88),shade(S.base,1.1),S.detail],1.1*u,0.14);
+   c.lineWidth=Math.max(0.7,0.8*u);for(let i=0;i<260;i++){const x=r()*w,y=r()*h,l=(4+r()*14)*u;c.strokeStyle=rgba(r()<0.5?shade(S.base,0.9):shade(S.base,1.08),0.13+r()*0.12);c.beginPath();c.moveTo(x,y);c.lineTo(x+l,y+(r()-0.5)*2);c.stroke()} },
  wood(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);
    for(let i=0;i<70;i++){wavyLine(c,w,r()*h,r,r()<0.5?S.accent:S.detail,0.10+r()*0.14,3*u,Math.max(1,1.1*u))}
    for(let i=0;i<5;i++){const x=r()*w,y=r()*h;for(let k=5;k>0;k--){c.strokeStyle=rgba(S.accent,0.20);c.lineWidth=1.2*u;c.beginPath();c.ellipse(x,y,k*4*u,k*2.6*u,0.3,0,7);c.stroke()}}
@@ -358,14 +369,14 @@ const BASE={
  "carbon fibre"(c,w,h,r){let u=Math.max(6,13*(S.scale/100))*(w/1000);let nx=Math.max(4,Math.round(w/u));if(nx%2)nx++;u=w/nx;let ny=Math.max(4,Math.round(h/u));if(ny%2)ny++;const uh=h/ny;const A=shade(S.base,1.25),B=shade(S.base,0.7);
    for(let i=0;i<ny;i++)for(let j=0;j<nx;j++){const x=j*u,y=i*uh;c.fillStyle=(i+j)%2?A:B;c.fillRect(x,y,u,uh);const g=c.createLinearGradient(x,y,x+u,y+uh);g.addColorStop(0,"rgba(255,255,255,0.20)");g.addColorStop(0.5,"rgba(255,255,255,0)");g.addColorStop(1,"rgba(0,0,0,0.20)");c.fillStyle=g;c.fillRect(x,y,u,uh)}},
  watercolour(c,w,h,r){c.fillStyle=mix(S.base,"#f7f2e7",0.82);c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);
-   const blobs=14+(S.intensity/4|0);for(let i=0;i<blobs;i++){const x=r()*w,y=r()*h,rad=w*(0.08+r()*0.24),col=r()<0.6?S.base:S.accent;
+   const blobs=14+(S.intensity/4|0);for(let i=0;i<blobs;i++){const x=r()*w,y=r()*h,rad=w*(0.08+r()*0.24),col=r()<0.45?S.base:(r()<0.5?S.detail:S.accent);
      for(let k=4;k>0;k--){c.fillStyle=rgba(col,0.05+0.02*k);c.beginPath();const n=9;c.moveTo(x+rad*k/4,y);for(let t=1;t<=n;t++){const a=t/n*Math.PI*2;c.lineTo(x+Math.cos(a)*rad*(k/4)*(0.75+r()*0.4),y+Math.sin(a)*rad*(k/4)*(0.75+r()*0.4))}c.fill()}}
    speckle(c,w,h,r,700,["#ffffff",shade(S.base,0.9)],1.3*u,0.10)},
  foil(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);
    for(let i=0;i<16;i++)softBlob(c,r()*w,r()*h,w*(0.1+r()*0.26),r()<0.55?shade(S.base,0.78):shade(S.base,1.22),0.13);
    for(let i=0;i<7;i++){const g=c.createLinearGradient(r()*w,0,r()*w,h);g.addColorStop(0,"rgba(255,255,255,0)");g.addColorStop(0.5,`rgba(255,255,255,${0.05+r()*0.07})`);g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,w,h)}
    c.strokeStyle=rgba(shade(S.base,0.7),0.25);for(let i=0;i<40;i++){c.lineWidth=1;c.beginPath();let x=r()*w,y=r()*h;c.moveTo(x,y);c.lineTo(x+(r()-0.5)*160*u,y+(r()-0.5)*160*u);c.stroke()}
-   for(let i=0;i<60;i++){const x=r()*w,y=r()*h,s=(2+r()*4)*u;c.fillStyle=`rgba(255,255,255,${0.3+r()*0.5})`;c.beginPath();c.moveTo(x,y-s);c.lineTo(x+s*0.3,y-s*0.3);c.lineTo(x+s,y);c.lineTo(x+s*0.3,y+s*0.3);c.lineTo(x,y+s);c.lineTo(x-s*0.3,y+s*0.3);c.lineTo(x-s,y);c.lineTo(x-s*0.3,y-s*0.3);c.closePath();c.fill()}},
+   for(let i=0;i<60;i++){const x=r()*w,y=r()*h,s=(2+r()*4)*u;const gc=r()<0.6?S.accent:S.detail;const gcRgb=rgb(gc);c.fillStyle=`rgba(${gcRgb[0]},${gcRgb[1]},${gcRgb[2]},${0.35+r()*0.5})`;c.beginPath();c.moveTo(x,y-s);c.lineTo(x+s*0.3,y-s*0.3);c.lineTo(x+s,y);c.lineTo(x+s*0.3,y+s*0.3);c.lineTo(x,y+s);c.lineTo(x-s*0.3,y+s*0.3);c.lineTo(x-s,y);c.lineTo(x-s*0.3,y-s*0.3);c.closePath();c.fill()}},
  "noise grain"(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const sw=Math.ceil(w/3),sh=Math.ceil(h/3);const t=mkCanvas(sw,sh);const tc=t.getContext("2d");const img=tc.createImageData(sw,sh);const A=rgb(S.accent),D=rgb(S.detail);
    for(let i=0;i<img.data.length;i+=4){const v=r();const col=v<0.5?A:D;const a=(v*160)|0;img.data[i]=col[0];img.data[i+1]=col[1];img.data[i+2]=col[2];img.data[i+3]=a}
    tc.putImageData(img,0,0);c.imageSmoothingEnabled=false;c.drawImage(t,0,0,w,h);c.imageSmoothingEnabled=true}
@@ -410,7 +421,10 @@ const OVERLAY_PAINT={
 /* ================= Render ================= */
 function paintLayer(id,w,h){
   const cv=mkCanvas(w,h),c=cv.getContext("2d");
-  if(id==="base"){const r=rngFrom(S.seed,"base:"+S.family);(BASE[S.family]||BASE.wood)(c,w,h,r)}
+  if(id==="base"){const r=rngFrom(S.seed,"base:"+S.family);(BASE[S.family]||BASE.wood)(c,w,h,r);
+    if(S.wash){const r2=rngFrom(S.seed,"wash");c.save();c.globalAlpha=0.45;BASE.watercolour(c,w,h,r2);c.restore()}
+    if(S.foilFx){const r3=rngFrom(S.seed,"foilfx");for(let i=0;i<26;i++)softBlob(c,r3()*w,r3()*h,w*(0.03+r3()*0.1),r3()<0.5?S.accent:S.detail,0.10+r3()*0.10);
+      for(let i=0;i<70;i++){const x=r3()*w,y=r3()*h,ss=(2+r3()*4)*(w/1000);const gc=r3()<0.6?S.accent:S.detail;const gr=rgb(gc);c.fillStyle=`rgba(${gr[0]},${gr[1]},${gr[2]},${0.4+r3()*0.5})`;c.beginPath();c.moveTo(x,y-ss);c.lineTo(x+ss*0.3,y-ss*0.3);c.lineTo(x+ss,y);c.lineTo(x+ss*0.3,y+ss*0.3);c.lineTo(x,y+ss);c.lineTo(x-ss*0.3,y+ss*0.3);c.lineTo(x-ss,y);c.lineTo(x-ss*0.3,y-ss*0.3);c.closePath();c.fill()}}}
   else if(id==="detail"){const r=rngFrom(S.seed,"detail:"+S.family);const f=DETAIL[S.family]||DETAIL._grain;c.save();c.globalAlpha=0.35+S.intensity/130;f(c,w,h,r);c.restore()}
   else if(id==="overlay"&&S.overlay!=="none"){const r=rngFrom(S.seed,"ov:"+S.overlay);const cvv=OVERLAY_PAINT[S.overlay];c.save();c.globalAlpha=0.4+S.coverage/110;cvv(c,w,h,r);c.restore()}
   return cv;
@@ -503,7 +517,7 @@ $("txtVal").onchange=e=>{snapshot();S.text=e.target.value;renderStage()};
 document.querySelectorAll("#fmtTabs button").forEach(b=>b.onclick=()=>{S.fmt=b.dataset.fmt;syncControls()});
 $("btnUndo").onclick=()=>{if(!undoStack.length)return;redoStack.push(JSON.stringify(S));restore(undoStack.pop())};
 $("btnRedo").onclick=()=>{if(!redoStack.length)return;undoStack.push(JSON.stringify(S));restore(redoStack.pop())};
-$("btnGen").onclick=()=>{const {st,found}=parsePrompt($("prompt").value);snapshot();Object.assign(S,st);showChips(found);syncControls();renderLayers();renderStage()};
+$("btnGen").onclick=()=>{const {st,found}=parsePrompt($("prompt").value);snapshot();const keep={seed:S.seed,expW:S.expW,expH:S.expH,fmt:S.fmt};Object.assign(S,defaultState(),keep,st);showChips(found);syncControls();renderLayers();renderStage()};
 $("btnRandom").onclick=()=>{snapshot();S.family=FAMILIES[Math.floor(Math.random()*FAMILIES.length)];S.overlay=OVERLAYS[Math.floor(Math.random()*OVERLAYS.length)];S.seed=1+Math.floor(Math.random()*99999);syncControls();renderLayers();renderStage()};
 function showChips(found){$("chips").innerHTML=found.chips.map(c=>`<span class="chip">${c}</span>`).join("");$("chipsWarn").innerHTML=found.warn.length?found.warn.slice(0,8).map(c=>`<span class="chip warn">Not understood: ${c}</span>`).join("")+(found.warn.length>8?`<details class="chip warn" style="display:inline-block"><summary style="cursor:pointer">+${found.warn.length-8} more words not used</summary><span>${found.warn.slice(8).join(", ")}</span></details>`:""):""}
 $("btnRefine").onclick=()=>{const {st,changes}=parseRefine($("refine").value);
