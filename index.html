@@ -158,7 +158,7 @@ function shade(c,f){const [r,g,b]=rgb(c);return f<1?toHex(r*f,g*f,b*f):toHex(r+(
 function mix(a,b,t){const A=rgb(a),B=rgb(b);return toHex(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t)}
 function hslAdj(c,dl,ds){const [r,g,b]=rgb(c).map(v=>v/255);const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0,s=0,l=(mx+mn)/2;if(mx!==mn){const d=mx-mn;s=l>0.5?d/(2-mx-mn):d/(mx+mn);if(mx===r)h=(g-b)/d+(g<b?6:0);else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60}l=clamp(l+dl,0.02,0.98);s=clamp(s+ds,0,1);const f=n=>{const k=(n+h/30)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,Math.min(9-k,1)))};return toHex(f(0)*255,f(8)*255,f(4)*255)}
 function rgba(c,a){const [r,g,b]=rgb(c);return `rgba(${r},${g},${b},${a})`}
-const COLOR_WORDS={red:"#b3312a",crimson:"#a31621",orange:"#d97c26",amber:"#d9a03c",gold:"#c9a227",golden:"#c9a227",yellow:"#e3c93f",green:"#4a7c3a",olive:"#77773a",teal:"#1f7a72",turquoise:"#2aa198",blue:"#33526e",navy:"#1d2c42","dark blue":"#22334d","sky blue":"#7fa8c9",purple:"#5b3a6e",violet:"#6a4a8a",pink:"#d98aa8",magenta:"#b03a78",brown:"#6e4a2f",coffee:"#54382a",tan:"#c2a878",beige:"#d8c6a5",cream:"#f2e7cd",white:"#f4f1ea",ivory:"#f6f2e6",black:"#232323",charcoal:"#35373b",grey:"#8a8d90",gray:"#8a8d90",silver:"#c9ccd1",rust:"#a4502a",rusty:"#a4502a",copper:"#a86a44",bronze:"#8c6a3f",sand:"#d3b98c",stone:"#8d8578",slate:"#5c6670",mint:"#a9cbb4",lavender:"#b3a6cc",peach:"#eebd9d",coral:"#d97757",maroon:"#6e2434",burgundy:"#5e2233",forest:"#2e4a2e",moss:"#6a7a4a",khaki:"#a89a6a",indigo:"#39406e",denim:"#46608a",rose:"#c98a94",lilac:"#c0aed6",mustard:"#c9a227",terracotta:"#b2603f",sepia:"#8a6f4d",ash:"#9a9a96"};
+const COLOR_WORDS={red:"#b3312a",crimson:"#a31621",orange:"#d97c26",amber:"#d9a03c",gold:"#c9a227",golden:"#c9a227",yellow:"#e3c93f",green:"#4a7c3a",olive:"#77773a",teal:"#1f7a72",turquoise:"#2aa198",blue:"#33526e",navy:"#1d2c42","dark blue":"#22334d","sky blue":"#7fa8c9",purple:"#5b3a6e",violet:"#6a4a8a",pink:"#d98aa8",magenta:"#b03a78",brown:"#6e4a2f",coffee:"#54382a",tan:"#c2a878",beige:"#d8c6a5",cream:"#f2e7cd",white:"#f4f1ea",ivory:"#f6f2e6",black:"#232323",charcoal:"#35373b",grey:"#8a8d90",gray:"#8a8d90",silver:"#c9ccd1",rust:"#a4502a",rusty:"#a4502a",copper:"#a86a44",bronze:"#8c6a3f",sand:"#d3b98c",stone:"#8d8578",slate:"#5c6670",mint:"#a9cbb4",lavender:"#b3a6cc",peach:"#eebd9d",coral:"#d97757",maroon:"#6e2434",burgundy:"#5e2233",forest:"#2e4a2e",moss:"#6a7a4a",khaki:"#a89a6a",indigo:"#39406e",denim:"#46608a",rose:"#c98a94",lilac:"#c0aed6",mustard:"#c9a227",terracotta:"#b2603f",sepia:"#8a6f4d",ash:"#9a9a96",sage:"#9caf88","sage green":"#9caf88"};
 /* ================= State ================= */
 const FAMILIES=["wood","brushed metal","rust","stone","concrete","leather","fabric","marble","sand","brick","carbon fibre","watercolour","foil","noise grain"];
 const OVERLAYS=["none","ink splatter","brush strokes","scratches","distress","dust","vignette grunge","halftone grain","cracks"];
@@ -170,36 +170,81 @@ S=defaultState();
 /* ================= Prompt parser ================= */
 const FAM_KEYS=[["carbon fibre",["carbon fibre","carbon fiber","carbon"]],["rust",["rust","rusty","corroded","corrosion","oxidised","oxidized"]],["brushed metal",["brushed metal","metal","steel","aluminium","aluminum"]],["watercolour",["watercolour","watercolor","wash","water colour"]],["noise grain",["noise","grain","film grain","speckle"]],["foil",["foil","gold leaf","metallic leaf"]],["fabric",["fabric","linen","canvas cloth","textile","burlap","hessian"]],["leather",["leather","hide"]],["concrete",["concrete","cement","plaster"]],["marble",["marble"]],["stone",["stone","rock","granite","slate stone"]],["brick",["brick"]],["sand",["sand","sandy","beach sand"]],["wood",["wood","wooden","timber","oak","plank"]]];
 const OV_KEYS=[["ink splatter",["splatter","splash","ink drops","paint drops"]],["brush strokes",["brush stroke","brushstroke","paint stroke","brush"]],["scratches",["scratch","scratches","scratched"]],["distress",["distress","distressed","worn","grunge overlay","aged overlay"]],["dust",["dust","dust particles","specks"]],["vignette grunge",["vignette","dark edges","burnt edges"]],["halftone grain",["halftone","dot grain","print dots"]],["cracks",["crack","cracks","cracked","fissure"]]];
-const STOP=new Set(("a an the of with and in on for texture background overlay seamless tileable tiling repeat pattern stock photo image full frame surface material effect style look create make generate design please me i want give show from to at by is it its very really just".split(" ")));
+const STOP=new Set(("a an the of with and in on for texture background overlay seamless tileable tiling repeat pattern stock photo image full frame surface material effect style look feel wall over spots spot create make generate design please me i want give show from to at by is it its very really just".split(" ")));
+const FINISH_WORDS=["paint","shine","gloss","glossy","sheen","polish"];
 function parsePrompt(txt){
-  const low=" "+txt.toLowerCase()+" ";const found={chips:[],warn:[]};const st={};
+  let low=" "+txt.toLowerCase()+" ";const found={chips:[],warn:[]};const st={};
+  /* ---- negation pass FIRST: "no cracks", "without paint", "no vignette" ----
+     Negated spans are cut out before any positive scan, so a negated word
+     can never switch ON the very thing it names. */
+  const exclOv=new Set(),exclCol=new Set();let exclDark=false;
+  (function(){
+    const negRe=/\b(no|without|not|never)\s+(any\s+)?((?:[a-z]+\s+){0,2}[a-z]+)/g;let m;const spans=[],names=[];
+    while((m=negRe.exec(low))!==null){
+      const tail=m[3],base=m.index+m[0].length-tail.length;let hit=null;
+      for(const [ov,keys] of OV_KEYS)for(const k of keys){const i=tail.indexOf(k);if(i>=0&&(!hit||i<hit.i))hit={i,len:k.length,kind:"ov",ov,word:k}}
+      for(const [fam,keys] of FAM_KEYS)for(const k of keys){const i=tail.indexOf(k);if(i>=0&&(!hit||i<hit.i))hit={i,len:k.length,kind:"fam",word:k}}
+      for(const name of Object.keys(COLOR_WORDS)){const i=tail.indexOf(name);if(i>=0&&(!hit||i<hit.i))hit={i,len:name.length,kind:"col",word:name}}
+      for(const w of FINISH_WORDS){const i=tail.indexOf(w);if(i>=0&&(!hit||i<hit.i))hit={i,len:w.length,kind:"fin",word:w}}
+      const shM=tail.match(/\b(dark|light|bright)\b/);
+      if(!hit&&shM&&/\b(colours|colors|spots)\b/.test(tail))hit={i:shM.index,len:shM[0].length,kind:"shadeclass",word:shM[1]};
+      if(hit){
+        spans.push([m.index,base+hit.i+hit.len]);
+        if(hit.kind==="ov"){exclOv.add(hit.ov);names.push(hit.word)}
+        else if(hit.kind==="col"){exclCol.add(COLOR_WORDS[hit.word]);names.push(hit.word)}
+        else if(hit.kind==="shadeclass"){if(hit.word==="dark")exclDark=true;names.push(hit.word+" colours")}
+        else names.push(hit.word);
+      }
+    }
+    spans.sort((a,b)=>b[0]-a[0]).forEach(sp=>{low=low.slice(0,sp[0])+" "+low.slice(sp[1])});
+    if(names.length)found.chips.push("excluded: "+names.join(", "));
+  })();
   // size
   let m=low.match(/(\d{3,5})\s*(?:x|×|by)\s*(\d{3,5})/);if(m){st.expW=clamp(+m[1],200,8000);st.expH=clamp(+m[2],200,8000);found.chips.push(`size ${st.expW}×${st.expH}`)}
   if(/\bportrait\b/.test(low)&&!m){st.expW=4000;st.expH=6000;found.chips.push("portrait 4000×6000")}
   if(/\bsquare\b/.test(low)&&!m){st.expW=5000;st.expH=5000;found.chips.push("square 5000×5000")}
   m=low.match(/seed\s*(\d+)/);if(m){st.seed=+m[1];found.chips.push("seed "+st.seed)}
   if(/seamless|tileable|tiling|repeat/.test(low)){st.seamless=true;found.chips.push("seamless")}
-  // family (longest match wins)
-  let best=null;for(const [fam,keys] of FAM_KEYS)for(const k of keys){if(low.includes(k)&&(!best||k.length>best.k.length))best={fam,k}}
+  // family: the FIRST material named is the base material (a later
+  // "watercolour wash" is an effect over it, not a replacement)
+  const famHits=[];for(const [fam,keys] of FAM_KEYS)for(const k of keys){const at=low.indexOf(k);if(at>=0)famHits.push({fam,k,at})}
+  famHits.sort((a,b)=>a.at-b.at||b.k.length-a.k.length);
+  const best=famHits[0]||null;
   if(best){st.family=best.fam;found.chips.push("family: "+FAM_LABEL[best.fam])}
-  let bestOv=null;for(const [ov,keys] of OV_KEYS)for(const k of keys){if(low.includes(k)&&(!bestOv||k.length>bestOv.k.length))bestOv={ov,k}}
+  const washHit=famHits.find(h=>h.fam==="watercolour"&&best&&h.fam!==best.fam);
+  let bestOv=null;for(const [ov,keys] of OV_KEYS){if(exclOv.has(ov))continue;for(const k of keys){const at=low.indexOf(k);if(at>=0&&(!bestOv||at<bestOv.at||(at===bestOv.at&&k.length>bestOv.k.length)))bestOv={ov,k,at}}}
   if(bestOv){st.overlay=bestOv.ov;found.chips.push("overlay: "+bestOv.ov)}
   if(/grunge/.test(low)&&!bestOv){st.overlay="distress";found.chips.push("overlay: distress (grunge)")}
-  // colours: overlay colour first ("splatter in black", "black splatter")
+  // colours: overlay colour first ("splatter in black", "black splatter");
+  // shade prefixes (dark/light/pale/deep/bright + colour) shade the hex
   const hexes=[...low.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/g)].map(x=>hx(x[1]));
   const named=[];const sorted=Object.keys(COLOR_WORDS).sort((a,b)=>b.length-a.length);
   let scan=low;for(const h of hexes)scan=scan.replace(h," ");
-  for(const name of sorted){const re=new RegExp("\\b"+name.replace(/ /g,"\\s")+"\\b","g");let mm;while((mm=re.exec(scan))!==null){named.push({name,hex:COLOR_WORDS[name],at:mm.index});scan=scan.replace(re," ".repeat(name.length))}}
+  for(const name of sorted){
+    if(exclCol.has(COLOR_WORDS[name]))continue;
+    const re=new RegExp("\\b(dark |light |pale |deep |bright )?"+name.replace(/ /g,"\\s")+"\\b","g");let mm;
+    while((mm=re.exec(scan))!==null){
+      let hex=COLOR_WORDS[name];const pre=(mm[1]||"").trim();
+      if(pre&&!name.startsWith(pre)){
+        if(pre==="dark")hex=hslAdj(hex,-0.16,0.02);else if(pre==="deep")hex=hslAdj(hex,-0.1,0.08);
+        else if(pre==="light")hex=hslAdj(hex,0.16,-0.03);else if(pre==="pale")hex=hslAdj(hex,0.18,-0.12);
+        else if(pre==="bright")hex=hslAdj(hex,0.06,0.15);
+      }
+      named.push({name:(pre?pre+" ":"")+name,hex,at:mm.index});scan=scan.replace(re," ".repeat(mm[0].length));
+    }
+  }
   named.sort((a,b)=>a.at-b.at);
   const allCols=hexes.map(h=>({hex:h})).concat(named.map(n=>({hex:n.hex,name:n.name})));
   // role assignment: colour mentioned next to overlay keyword -> overlay colour
-  const ovAt=bestOv?low.indexOf(bestOv.k):-1;
-  let ovCol=null;if(ovAt>=0){for(const n of named){if(Math.abs(n.at-ovAt)<22){ovCol=n.hex;break}}}
+  const ovAt=bestOv?bestOv.at:-1;
+  let ovCol=null;if(ovAt>=0){for(const n of named){if(Math.abs(n.at-ovAt)<24){ovCol=n.hex;break}}}
   const pool=allCols.filter(c=>c.hex!==ovCol);
   if(ovCol){st.ovColor=ovCol;found.chips.push("overlay colour "+ovCol)}
   if(pool[0]){st.base=pool[0].hex;found.chips.push("base "+pool[0].hex+(pool[0].name?" ("+pool[0].name+")":""))}
   if(pool[1]){st.accent=pool[1].hex;found.chips.push("accent "+pool[1].hex)}
   if(pool[2]){st.detail=pool[2].hex;found.chips.push("detail "+pool[2].hex)}
+  if(washHit&&st.base){st.base=hslAdj(st.base,0.05,-0.06);found.chips.push("watercolour wash over it (softened)")}
+  if(exclDark&&st.base){const [r,g,b]=rgb(st.base);if((0.299*r+0.587*g+0.114*b)/255<0.25){st.base=hslAdj(st.base,0.25,0);found.chips.push("base lightened (no dark colours)")}}
   // intensity / coverage words
   if(/heavy|strong|intense|deep|rough/.test(low)){st.intensity=85;found.chips.push("heavy detail")}
   if(/subtle|light|soft|faint|delicate/.test(low)){st.intensity=35;found.chips.push("subtle detail")}
@@ -207,13 +252,16 @@ function parsePrompt(txt){
   if(/sparse|few|minimal/.test(low)){st.coverage=25;found.chips.push("sparse overlay")}
   if(/large pattern|big pattern|large scale/.test(low)){st.scale=200;found.chips.push("large scale")}
   if(/fine pattern|small scale|tiny pattern/.test(low)){st.scale=55;found.chips.push("fine scale")}
+  else if(/\bfine\b/.test(low)){st.scale=55;found.chips.push("fine scale")}
+  // descriptive words mapped to real parameters
+  if(/\bclean\b/.test(low)&&st.intensity===undefined){st.intensity=40;found.chips.push("clean (calmer detail)")}
+  if(/\bcrisp\b/.test(low)&&st.scale===undefined){st.scale=70;found.chips.push("crisp (finer scale)")}
   if(/dark/.test(low)&&st.base===undefined){st.base="#3a3a3c";found.chips.push("dark base")}
-  if(/light|bright|pale/.test(low)&&st.base===undefined&&!/light pattern/.test(low)){/* lightness handled by words above only when no colour named */}
-  // not understood
+  // not understood (keys stripped longest-first so no word fragments remain)
   let rest=scan.replace(/#[0-9a-f]{3,6}/g," ");
-  for(const [,keys] of FAM_KEYS)for(const k of keys)rest=rest.split(k).join(" ");
-  for(const [,keys] of OV_KEYS)for(const k of keys)rest=rest.split(k).join(" ");
-  rest=rest.replace(/(\d{3,5})\s*(?:x|×|by)\s*(\d{3,5})/g," ").replace(/seed\s*\d+/g," ").replace(/seamless|tileable|tiling|repeat|heavy|strong|intense|deep|rough|subtle|light|soft|faint|delicate|full coverage|covered|dense|sparse|few|minimal|large pattern|big pattern|large scale|fine pattern|small scale|tiny pattern|grunge|dark|bright|pale|portrait|square/g," ");
+  const allKeys=[];for(const [,keys] of FAM_KEYS)allKeys.push(...keys);for(const [,keys] of OV_KEYS)allKeys.push(...keys);
+  allKeys.sort((a,b)=>b.length-a.length);for(const k of allKeys)rest=rest.split(k).join(" ");
+  rest=rest.replace(/(\d{3,5})\s*(?:x|×|by)\s*(\d{3,5})/g," ").replace(/seed\s*\d+/g," ").replace(/seamless|tileable|tiling|repeat|heavy|strong|intense|deep|rough|subtle|light|soft|faint|delicate|full coverage|covered|dense|sparse|few|minimal|large pattern|big pattern|large scale|fine pattern|small scale|tiny pattern|fine|grunge|dark|bright|pale|clean|crisp|portrait|square/g," ");
   const words=rest.replace(/[^a-z\s-]/g," ").split(/\s+/).filter(w=>w&&w.length>1&&!STOP.has(w));
   found.warn=[...new Set(words)].slice(0,8);
   return {st,found};
