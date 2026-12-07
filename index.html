@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Texture &amp; Brush Studio — CraftGrid</title>
+<style>
+:root{--ink:#23272f;--mut:#7a8191;--line:#e3e6ec;--acc:#b98a1c;--bg:#f4f5f7;--card:#fff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#fff;border-bottom:1px solid var(--line)}
+header .logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#17301f,#b98a1c);display:inline-block}
+header h1{font-size:16px;font-weight:700}
+header span{color:var(--mut);font-size:12px}
+.layout{display:grid;grid-template-columns:308px 1fr 308px;gap:0;min-height:calc(100vh - 47px)}
+.panel{background:#fff;padding:14px;overflow-y:auto}
+.inspector{border-right:1px solid var(--line)}
+.rightp{border-left:1px solid var(--line)}
+.stage{background:#eceef1;display:flex;flex-direction:column;align-items:center;padding:18px;gap:10px}
+.stage .frame{background:#fff;padding:10px;border-radius:10px;box-shadow:0 2px 14px rgba(20,24,40,.10);max-width:100%}
+canvas#stage{max-width:100%;height:auto;display:block;border-radius:4px;background:repeating-conic-gradient(#d9dce2 0 25%,#f2f3f5 0 50%) 0 0/22px 22px}
+h3{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:16px 0 8px}
+h3:first-child{margin-top:0}
+textarea,input[type=text],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;background:#fff}
+textarea{resize:vertical;min-height:64px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;font-size:13px}
+button.primary{background:var(--ink);color:#fff;border-color:var(--ink);width:100%;padding:12px;font-weight:700;font-size:14px;border-radius:9px}
+button.gold{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.small{padding:5px 9px;font-size:12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{background:#eef4ee;border:1px solid #cfe0cf;color:#2c5a2c;border-radius:20px;padding:2px 9px;font-size:11.5px}
+.chip.warn{background:#fdf1e7;border-color:#f0d3ae;color:#8a5a12}
+.note{font-size:12px;color:var(--mut);line-height:1.5;margin-top:6px}
+.ctl{margin-bottom:10px}
+.ctl label{display:flex;justify-content:space-between;font-size:12.5px;color:#3c4250;margin-bottom:4px}
+.ctl label output{color:var(--mut);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff;flex:none}
+.hexin{flex:1}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sw{width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.15);cursor:pointer}
+.layer{border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:8px;background:#fbfbfc}
+.layer.sel{border-color:var(--acc);background:#fdf8ec}
+.layer .lrow{display:flex;align-items:center;gap:6px}
+.layer .lname{font-weight:600;font-size:13px;flex:1}
+.layer button{padding:3px 7px;font-size:11.5px}
+.layer input[type=range]{margin-top:6px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kv{font-size:12.5px;line-height:1.65}
+.kv b{color:#3c4250}
+.seam{display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 0}
+.seam input{width:16px;height:16px;accent-color:var(--acc)}
+details{margin-top:10px}summary{cursor:pointer;font-size:12.5px;color:#3c4250;font-weight:600}
+.fontlist{max-height:150px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+.fontlist div{padding:6px 9px;cursor:pointer;font-size:13px}
+.fontlist div:hover{background:#f4f0e2}
+@media (max-width:900px){
+ .layout{grid-template-columns:1fr}
+ .stage{order:-1;padding:10px}
+ .inspector{border-right:none;border-top:1px solid var(--line)}
+ .rightp{border-left:none;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<header><span class="logo"></span><h1>Texture &amp; Brush Studio</h1><span>Procedural textures · grunge &amp; brush overlays · stock-ready export</span></header>
+<div class="layout">
+
+<!-- ============ INSPECTOR ============ -->
+<aside class="panel inspector">
+  <h3>Prompt</h3>
+  <textarea id="prompt" placeholder="e.g. dark rusty metal texture with heavy scratches, seamless, 6000 x 4000"></textarea>
+  <div class="row" style="margin-top:8px"><button class="gold" id="btnGen">Generate</button><button id="btnRandom">Surprise me</button></div>
+  <div class="chips" id="chips"></div>
+  <div class="chips" id="chipsWarn"></div>
+
+  <h3>Refine</h3>
+  <textarea id="refine" style="min-height:44px" placeholder="Change only one thing, e.g. more rust, darker, less grain, bigger pattern"></textarea>
+  <div class="row" style="margin-top:8px"><button id="btnRefine">Apply refine</button></div>
+  <div class="note" id="refineMsg">Refine edits the current texture — everything you did not name stays exactly as it is.</div>
+
+  <h3>Texture</h3>
+  <div class="ctl"><label>Family</label><select id="family"></select></div>
+  <div class="ctl"><label>Overlay (transparent)</label><select id="overlay"></select></div>
+  <div class="ctl"><label>Base colour</label><div class="row"><input type="color" id="cBase"><input type="text" class="hexin" id="hBase" spellcheck="false"></div></div>
+  <div class="ctl"><label>Accent colour</label><div class="row"><input type="color" id="cAccent"><input type="text" class="hexin" id="hAccent" spellcheck="false"></div></div>
+  <div class="ctl"><label>Detail colour</label><div class="row"><input type="color" id="cDetail"><input type="text" class="hexin" id="hDetail" spellcheck="false"></div></div>
+  <div class="ctl"><label>Overlay colour</label><div class="row"><input type="color" id="cOverlay"><input type="text" class="hexin" id="hOverlay" spellcheck="false"></div></div>
+  <div class="swatches" id="swatches"></div>
+
+  <h3>Adjust</h3>
+  <div class="ctl"><label>Pattern scale <output id="oScale"></output></label><div class="row"><input type="range" id="rScale" min="20" max="400"><input type="number" id="nScale" style="max-width:74px;flex:none"></div></div>
+  <div class="ctl"><label>Detail intensity <output id="oInt"></output></label><div class="row"><input type="range" id="rInt" min="0" max="100"><input type="number" id="nInt" style="max-width:74px;flex:none"></div></div>
+  <div class="ctl"><label>Overlay coverage <output id="oCov"></output></label><div class="row"><input type="range" id="rCov" min="0" max="100"><input type="number" id="nCov" style="max-width:74px;flex:none"></div></div>
+  <div class="ctl"><label>Seed <output>same seed = same texture</output></label><div class="row"><input type="number" id="nSeed"><button class="small" id="btnSeed">New seed</button></div></div>
+  <label class="seam"><input type="checkbox" id="chkSeam"> Seamless tiling (pattern families)</label>
+
+  <h3>Text layer (optional)</h3>
+  <div class="ctl"><label>Text</label><input type="text" id="txtVal" placeholder="Leave empty for no text"></div>
+  <div class="ctl"><label>Font — search 1,961 Google Fonts families</label><input type="text" id="fontSearch" placeholder="Type a family name, e.g. Oswald"><div class="fontlist" id="fontList" style="display:none"></div></div>
+  <div class="ctl"><label>Load font by name / upload</label><div class="row"><input type="text" id="fontName" placeholder="Exact family name"><button class="small" id="btnFontLoad">Load</button></div>
+  <div class="row" style="margin-top:6px"><input type="file" id="fontFile" accept=".ttf,.otf"></div>
+  <div class="note" id="fontMsg">Favourites and uploads work offline. A family that cannot be loaded is reported — never silently swapped.</div></div>
+</aside>
+
+<!-- ============ STAGE ============ -->
+<main class="stage">
+  <div class="frame"><canvas id="stage" width="1000" height="667"></canvas></div>
+  <div class="row" style="max-width:520px;width:100%">
+    <button id="btnUndo">↩ Undo</button><button id="btnRedo">↪ Redo</button>
+    <button id="btnTile">2×2 tile proof</button>
+    <button id="btnBgToggle">Preview on dark</button>
+  </div>
+  <div class="note" id="stageNote">Preview renders at 1000 px. Export re-renders the same seed at full size — identical design, full resolution.</div>
+</main>
+
+<!-- ============ RIGHT PANEL ============ -->
+<aside class="panel rightp">
+  <h3>Layers</h3>
+  <div id="layers"></div>
+  <div class="note">Base is the texture itself and cannot be deleted. Detail and overlay layers can be hidden, faded, reordered or removed.</div>
+
+  <h3>Details</h3>
+  <div class="kv" id="details"></div>
+
+  <h3>Metadata</h3>
+  <div class="ctl"><label>Title</label><input type="text" id="metaTitle"></div>
+  <div class="ctl"><label>Description</label><textarea id="metaDesc" style="min-height:52px"></textarea></div>
+  <div class="ctl"><label>Keywords (<span id="kwCount">0</span> — stock packs use exactly 45)</label><textarea id="metaKw" style="min-height:74px"></textarea></div>
+
+  <h3>Export</h3>
+  <div class="tabs" id="fmtTabs">
+    <button data-fmt="png" class="on">PNG</button><button data-fmt="jpg">JPG</button><button data-fmt="overlay">Overlay PNG</button>
+  </div>
+  <div class="ctl"><label>Export size (px, up to 8000 per side)</label><div class="row"><input type="number" id="expW"><span style="flex:none;color:var(--mut)">×</span><input type="number" id="expH"></div></div>
+  <div class="ctl"><label>File name</label><input type="text" id="fileName"></div>
+  <button class="primary" id="btnExport">Export</button>
+  <div class="row" style="margin-top:8px"><button id="btnCsv">Download metadata CSV</button></div>
+  <div class="note">Overlay PNG keeps a transparent background (alpha) — the way overlay assets are used in Photoshop. Full exports are opaque. RGB. Stock acceptance is never guaranteed.</div>
+</aside>
+</div>
+<script>
+"use strict";
+/* ================= Seeded RNG ================= */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function rngFrom(seed,str){let h=seed*2654435761>>>0;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return mulberry32(h)}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/* ================= Colour utils ================= */
+function hx(c){c=c.replace('#','');if(c.length===3)c=c.split('').map(x=>x+x).join('');return '#'+c.toLowerCase()}
+function rgb(c){c=hx(c).slice(1);return [parseInt(c.slice(0,2),16),parseInt(c.slice(2,4),16),parseInt(c.slice(4,6),16)]}
+function toHex(r,g,b){return '#'+[r,g,b].map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join('')}
+function shade(c,f){const [r,g,b]=rgb(c);return f<1?toHex(r*f,g*f,b*f):toHex(r+(255-r)*(f-1),g+(255-g)*(f-1),b+(255-b)*(f-1))}
+function mix(a,b,t){const A=rgb(a),B=rgb(b);return toHex(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t)}
+function hslAdj(c,dl,ds){const [r,g,b]=rgb(c).map(v=>v/255);const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0,s=0,l=(mx+mn)/2;if(mx!==mn){const d=mx-mn;s=l>0.5?d/(2-mx-mn):d/(mx+mn);if(mx===r)h=(g-b)/d+(g<b?6:0);else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60}l=clamp(l+dl,0.02,0.98);s=clamp(s+ds,0,1);const f=n=>{const k=(n+h/30)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,Math.min(9-k,1)))};return toHex(f(0)*255,f(8)*255,f(4)*255)}
+function rgba(c,a){const [r,g,b]=rgb(c);return `rgba(${r},${g},${b},${a})`}
+const COLOR_WORDS={red:"#b3312a",crimson:"#a31621",orange:"#d97c26",amber:"#d9a03c",gold:"#c9a227",golden:"#c9a227",yellow:"#e3c93f",green:"#4a7c3a",olive:"#77773a",teal:"#1f7a72",turquoise:"#2aa198",blue:"#33526e",navy:"#1d2c42","dark blue":"#22334d","sky blue":"#7fa8c9",purple:"#5b3a6e",violet:"#6a4a8a",pink:"#d98aa8",magenta:"#b03a78",brown:"#6e4a2f",coffee:"#54382a",tan:"#c2a878",beige:"#d8c6a5",cream:"#f2e7cd",white:"#f4f1ea",ivory:"#f6f2e6",black:"#232323",charcoal:"#35373b",grey:"#8a8d90",gray:"#8a8d90",silver:"#c9ccd1",rust:"#a4502a",rusty:"#a4502a",copper:"#a86a44",bronze:"#8c6a3f",sand:"#d3b98c",stone:"#8d8578",slate:"#5c6670",mint:"#a9cbb4",lavender:"#b3a6cc",peach:"#eebd9d",coral:"#d97757",maroon:"#6e2434",burgundy:"#5e2233",forest:"#2e4a2e",moss:"#6a7a4a",khaki:"#a89a6a",indigo:"#39406e",denim:"#46608a",rose:"#c98a94",lilac:"#c0aed6",mustard:"#c9a227",terracotta:"#b2603f",sepia:"#8a6f4d",ash:"#9a9a96"};
+/* ================= State ================= */
+const FAMILIES=["wood","brushed metal","rust","stone","concrete","leather","fabric","marble","sand","brick","carbon fibre","watercolour","foil","noise grain"];
+const OVERLAYS=["none","ink splatter","brush strokes","scratches","distress","dust","vignette grunge","halftone grain","cracks"];
+const FAM_LABEL={wood:"Wood", "brushed metal":"Brushed Metal", rust:"Rust / Corroded Metal", stone:"Stone", concrete:"Concrete", leather:"Leather", fabric:"Fabric / Linen", marble:"Marble", sand:"Sand", brick:"Brick Wall", "carbon fibre":"Carbon Fibre", watercolour:"Watercolour Wash", foil:"Gold Foil", "noise grain":"Film Grain / Noise"};
+let S=null;
+function defaultState(){return {family:"wood",overlay:"none",base:"#8a5a2b",accent:"#5d3a17",detail:"#d9b078",ovColor:"#1c1a17",scale:100,intensity:60,coverage:45,seed:7,seamless:false,expW:6000,expH:4000,text:"",font:"Poppins",fmt:"png",
+ layers:[{id:"overlay",name:"Overlay",visible:true,opacity:100},{id:"detail",name:"Detail / grain",visible:true,opacity:85},{id:"base",name:"Base texture",visible:true,opacity:100}]}}
+S=defaultState();
+/* ================= Prompt parser ================= */
+const FAM_KEYS=[["carbon fibre",["carbon fibre","carbon fiber","carbon"]],["rust",["rust","rusty","corroded","corrosion","oxidised","oxidized"]],["brushed metal",["brushed metal","metal","steel","aluminium","aluminum"]],["watercolour",["watercolour","watercolor","wash","water colour"]],["noise grain",["noise","grain","film grain","speckle"]],["foil",["foil","gold leaf","metallic leaf"]],["fabric",["fabric","linen","canvas cloth","textile","burlap","hessian"]],["leather",["leather","hide"]],["concrete",["concrete","cement","plaster"]],["marble",["marble"]],["stone",["stone","rock","granite","slate stone"]],["brick",["brick"]],["sand",["sand","sandy","beach sand"]],["wood",["wood","wooden","timber","oak","plank"]]];
+const OV_KEYS=[["ink splatter",["splatter","splash","ink drops","paint drops"]],["brush strokes",["brush stroke","brushstroke","paint stroke","brush"]],["scratches",["scratch","scratches","scratched"]],["distress",["distress","distressed","worn","grunge overlay","aged overlay"]],["dust",["dust","dust particles","specks"]],["vignette grunge",["vignette","dark edges","burnt edges"]],["halftone grain",["halftone","dot grain","print dots"]],["cracks",["crack","cracks","cracked","fissure"]]];
+const STOP=new Set(("a an the of with and in on for texture background overlay seamless tileable tiling repeat pattern stock photo image full frame surface material effect style look create make generate design please me i want give show from to at by is it its very really just".split(" ")));
+function parsePrompt(txt){
+  const low=" "+txt.toLowerCase()+" ";const found={chips:[],warn:[]};const st={};
+  // size
+  let m=low.match(/(\d{3,5})\s*(?:x|×|by)\s*(\d{3,5})/);if(m){st.expW=clamp(+m[1],200,8000);st.expH=clamp(+m[2],200,8000);found.chips.push(`size ${st.expW}×${st.expH}`)}
+  if(/\bportrait\b/.test(low)&&!m){st.expW=4000;st.expH=6000;found.chips.push("portrait 4000×6000")}
+  if(/\bsquare\b/.test(low)&&!m){st.expW=5000;st.expH=5000;found.chips.push("square 5000×5000")}
+  m=low.match(/seed\s*(\d+)/);if(m){st.seed=+m[1];found.chips.push("seed "+st.seed)}
+  if(/seamless|tileable|tiling|repeat/.test(low)){st.seamless=true;found.chips.push("seamless")}
+  // family (longest match wins)
+  let best=null;for(const [fam,keys] of FAM_KEYS)for(const k of keys){if(low.includes(k)&&(!best||k.length>best.k.length))best={fam,k}}
+  if(best){st.family=best.fam;found.chips.push("family: "+FAM_LABEL[best.fam])}
+  let bestOv=null;for(const [ov,keys] of OV_KEYS)for(const k of keys){if(low.includes(k)&&(!bestOv||k.length>bestOv.k.length))bestOv={ov,k}}
+  if(bestOv){st.overlay=bestOv.ov;found.chips.push("overlay: "+bestOv.ov)}
+  if(/grunge/.test(low)&&!bestOv){st.overlay="distress";found.chips.push("overlay: distress (grunge)")}
+  // colours: overlay colour first ("splatter in black", "black splatter")
+  const hexes=[...low.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/g)].map(x=>hx(x[1]));
+  const named=[];const sorted=Object.keys(COLOR_WORDS).sort((a,b)=>b.length-a.length);
+  let scan=low;for(const h of hexes)scan=scan.replace(h," ");
+  for(const name of sorted){const re=new RegExp("\\b"+name.replace(/ /g,"\\s")+"\\b","g");let mm;while((mm=re.exec(scan))!==null){named.push({name,hex:COLOR_WORDS[name],at:mm.index});scan=scan.replace(re," ".repeat(name.length))}}
+  named.sort((a,b)=>a.at-b.at);
+  const allCols=hexes.map(h=>({hex:h})).concat(named.map(n=>({hex:n.hex,name:n.name})));
+  // role assignment: colour mentioned next to overlay keyword -> overlay colour
+  const ovAt=bestOv?low.indexOf(bestOv.k):-1;
+  let ovCol=null;if(ovAt>=0){for(const n of named){if(Math.abs(n.at-ovAt)<22){ovCol=n.hex;break}}}
+  const pool=allCols.filter(c=>c.hex!==ovCol);
+  if(ovCol){st.ovColor=ovCol;found.chips.push("overlay colour "+ovCol)}
+  if(pool[0]){st.base=pool[0].hex;found.chips.push("base "+pool[0].hex+(pool[0].name?" ("+pool[0].name+")":""))}
+  if(pool[1]){st.accent=pool[1].hex;found.chips.push("accent "+pool[1].hex)}
+  if(pool[2]){st.detail=pool[2].hex;found.chips.push("detail "+pool[2].hex)}
+  // intensity / coverage words
+  if(/heavy|strong|intense|deep|rough/.test(low)){st.intensity=85;found.chips.push("heavy detail")}
+  if(/subtle|light|soft|faint|delicate/.test(low)){st.intensity=35;found.chips.push("subtle detail")}
+  if(/full coverage|covered|dense/.test(low)){st.coverage=80;found.chips.push("dense overlay")}
+  if(/sparse|few|minimal/.test(low)){st.coverage=25;found.chips.push("sparse overlay")}
+  if(/large pattern|big pattern|large scale/.test(low)){st.scale=200;found.chips.push("large scale")}
+  if(/fine pattern|small scale|tiny pattern/.test(low)){st.scale=55;found.chips.push("fine scale")}
+  if(/dark/.test(low)&&st.base===undefined){st.base="#3a3a3c";found.chips.push("dark base")}
+  if(/light|bright|pale/.test(low)&&st.base===undefined&&!/light pattern/.test(low)){/* lightness handled by words above only when no colour named */}
+  // not understood
+  let rest=scan.replace(/#[0-9a-f]{3,6}/g," ");
+  for(const [,keys] of FAM_KEYS)for(const k of keys)rest=rest.split(k).join(" ");
+  for(const [,keys] of OV_KEYS)for(const k of keys)rest=rest.split(k).join(" ");
+  rest=rest.replace(/(\d{3,5})\s*(?:x|×|by)\s*(\d{3,5})/g," ").replace(/seed\s*\d+/g," ").replace(/seamless|tileable|tiling|repeat|heavy|strong|intense|deep|rough|subtle|light|soft|faint|delicate|full coverage|covered|dense|sparse|few|minimal|large pattern|big pattern|large scale|fine pattern|small scale|tiny pattern|grunge|dark|bright|pale|portrait|square/g," ");
+  const words=rest.replace(/[^a-z\s-]/g," ").split(/\s+/).filter(w=>w&&w.length>1&&!STOP.has(w));
+  found.warn=[...new Set(words)].slice(0,8);
+  return {st,found};
+}
+/* ================= Refine parser ================= */
+function parseRefine(txt){
+  const low=txt.toLowerCase();const changes=[];const st={};
+  const more=/more|heavier|stronger|increase|add|extra/.test(low),less=/less|fewer|reduce|softer|lighter touch|subtle/.test(low);
+  const bump=(key,label,amt)=>{st[key]=clamp(Math.round(S[key]+(more?amt:-amt)),0,100);changes.push(label)};
+  if(/rust/.test(low)){if(S.family!=="rust"){st.family="rust"}bump("intensity","rust amount",18)}
+  else if(/grain|noise|speckle/.test(low)){bump("intensity","grain",15);if(/grain|noise/.test(low)&&S.overlay==="none"&&/overlay/.test(low))st.overlay="halftone grain"}
+  else if(/splatter|splash/.test(low)){if(S.overlay!=="ink splatter")st.overlay="ink splatter";bump("coverage","splatter coverage",15)}
+  else if(/scratch/.test(low)){if(S.overlay!=="scratches")st.overlay="scratches";bump("coverage","scratches",15)}
+  else if(/coverage|denser|sparser|overlay/.test(low))bump("coverage","overlay coverage",15);
+  else if(/detail|texture|rougher|rough/.test(low))bump("intensity","detail intensity",15);
+  if(/bigger|larger|scale up/.test(low)){st.scale=clamp(Math.round(S.scale*1.3),10,2000);changes.push("pattern scale ×1.3")}
+  if(/smaller|finer|scale down/.test(low)){st.scale=clamp(Math.round(S.scale/1.3),10,2000);changes.push("pattern scale ÷1.3")}
+  if(/darker/.test(low)){st.base=hslAdj(S.base,-0.09,0);if(st.accent===undefined)st.accent=hslAdj(S.accent,-0.07,0);changes.push("darker")}
+  if(/lighter|brighter/.test(low)){st.base=hslAdj(S.base,0.09,0);if(st.accent===undefined)st.accent=hslAdj(S.accent,0.07,0);changes.push("lighter")}
+  if(/saturat|vivid|colourful|colorful/.test(low)){st.base=hslAdj(S.base,0,0.15);changes.push("more saturated")}
+  if(/desaturat|muted|greyer|grayer/.test(low)){st.base=hslAdj(S.base,0,-0.15);changes.push("more muted")}
+  if(/seamless/.test(low)){st.seamless=true;changes.push("seamless on")}
+  // colour change in refine
+  const hexm=low.match(/#([0-9a-f]{6}|[0-9a-f]{3})\b/);
+  const sorted=Object.keys(COLOR_WORDS).filter(n=>n!=="rust"&&n!=="rusty").sort((a,b)=>b.length-a.length);
+  let colHit=null;for(const n of sorted){if(new RegExp("\\b"+n.replace(/ /g,"\\s")+"\\b").test(low)){colHit=COLOR_WORDS[n];break}}
+  if(hexm)colHit=hx(hexm[1]);
+  if(colHit){if(/overlay|splatter|scratch/.test(low)){st.ovColor=colHit;changes.push("overlay colour "+colHit)}else{st.base=colHit;changes.push("base colour "+colHit)}}
+  return {st,changes};
+}
+/* ================= Fonts ================= */
+const FONT_INDEX = ["ABeeZee:4","ADLaM Display:4","AR One Sans:4567","Abel:4","Abhaya Libre:45678","Aboreto:4","Abril Fatface:4","Abyssinica SIL:4","Aclonica:4","Acme:4","Actor:4","Adamina:4","Advent Pro:123456789","Afacad Flux:123456789","Afacad:4567","Agbalumo:4","Agdasima:47","Agrave Pro:1234567","Agu Display:4","Aguafina Script:4","Akatab:456789","Akaya Kanadaka:4","Akaya Telivigala:4","Akronim:4","Akshar:34567","Akt:123456789","Aladin:4","Alan Sans:3456789","Alata:4","Alatsi:4","Albert Sans:123456789","Aldrich:4","Alef:47","Alegreya SC:45789","Alegreya Sans SC:1345789","Alegreya Sans:1345789","Alegreya:456789","Aleo:123456789","Alex Brush:4","Alexandria:123456789","Alfa Slab One:4","Alice:4","Alien Block:4","Alike Angular:4","Alike:4","Alkalami:4","Alkatra:4567","Allan:47","Allerta Stencil:4","Allerta:4","Allison:4","Allkin:4","Allura:4","Almarai:3478","Almendra Display:4","Almendra SC:4","Almendra:47","Alumni Sans Collegiate One:4","Alumni Sans Inline One:4","Alumni Sans Pinstripe:4","Alumni Sans SC:123456789","Alumni Sans:123456789","Alyamama:3456789","Amarante:4","Amaranth:47","Amarna:1234567","Amatic SC:47","Amethysta:4","Amiko:467","Amiri Quran:4","Amiri:47","Amita:47","Anaheim:45678","Ancizar Sans:123456789","Ancizar Serif:3456789","Andada Pro:45678","Andika:47","Anek Bangla:12345678","Anek Devanagari:12345678","Anek Gujarati:12345678","Anek Gurmukhi:12345678","Anek Kannada:12345678","Anek Latin:12345678","Anek Malayalam:12345678","Anek Odia:12345678","Anek Tamil:12345678","Anek Telugu:12345678","Angkor:4","Annapurna SIL:47","Annie Use Your Telescope:4","Anonymous Pro:47","Anta:4","Antic Didone:4","Antic Slab:4","Antic:4","Anton SC:4","Anton:4","Antonio:1234567","Anuphan:1234567","Anybody:123456789","Aoboshi One:4","Arapey:4","Arbutus Slab:4","Arbutus:4","Architects Daughter:4","Archivo Black:4","Archivo Narrow:4567","Archivo:123456789","Are You Serious:4","Aref Ruqaa Ink:47","Aref Ruqaa:47","Arima:1234567","Arimo:4567","Arizonia:4","Armata:4","Arsenal SC:47","Arsenal:47","Artifika:4","Arvo:47","Arya:47","Asap Condensed:23456789","Asap Sharp:123456789","Asap:123456789","Asar:4","Asimovian:4","Asset:4","Assistant:2345678","Asta Sans:345678","Astloch:47","Asul:47","Athiti:234567","Atkinson Hyperlegible Mono:2345678","Atkinson Hyperlegible Next:2345678","Atkinson Hyperlegible:47","Atma:34567","Atomic Age:4","Aubrey:4","Audiowide:4","Autour One:4","Average Sans:4","Average:4","Averia Gruesa Libre:4","Averia Libre:347","Averia Sans Libre:347","Averia Serif Libre:347","Azeret Mono:123456789","B612 Mono:47","B612:47","BBH Bartle:4","BBH Bogle:4","BBH Hegarty:4","BIZ UDGothic:47","BIZ UDMincho:47","BIZ UDPGothic:47","BIZ UDPMincho:47","BJCree:4567","Babylonica:4","Bacasime Antique:4","Bad Script:4","Badeen Display:4","Bagel Fat One:4","Bahiana:4","Bahianita:4","Bai Jamjuree:234567","Bakbak One:4","Ballet:4","Baloo 2:45678","Baloo Bhai 2:45678","Baloo Bhaijaan 2:45678","Baloo Bhaina 2:45678","Baloo Chettan 2:45678","Baloo Da 2:45678","Baloo Paaji 2:45678","Baloo Tamma 2:45678","Baloo Tammudu 2:45678","Baloo Thambi 2:45678","Balsamiq Sans:47","Balthazar:4","Bangers:4","Barlow Condensed:123456789","Barlow Semi Condensed:123456789","Barlow:123456789","Barriecito:4","Barrio:4","Basic:4","Baskervville SC:4567","Baskervville:4567","Battambang:13479","Baumans:4","Bayon:4","Be Vietnam Pro:123456789","Beau Rivage:4","Bebas Neue:4","Beiruti:23456789","Belanosima:467","Belgrano:4","Bellefair:4","Belleza:4","Bellota Text:347","Bellota:347","BenchNine:347","Benne:4","Bentham:4","Berkshire Swash:4","Besley:456789","Betania Patmos GDL:4","Betania Patmos In GDL:4","Betania Patmos In:4","Betania Patmos:4","Beth Ellen:4","Bevan:4","BhuTuka Expanded One:4","Big Shoulders Inline:123456789","Big Shoulders Stencil:123456789","Big Shoulders:123456789","Bigelow Rules:4","Bigshot One:4","Bilbo Swash Caps:4","Bilbo:4","BioRhyme Expanded:23478","BioRhyme:2345678","Birthstone Bounce:45","Birthstone:4","Biryani:2346789","Bitcount Grid Double Ink:123456789","Bitcount Grid Double:123456789","Bitcount Grid Single Ink:123456789","Bitcount Grid Single:123456789","Bitcount Ink:123456789","Bitcount Prop Double Ink:123456789","Bitcount Prop Double:123456789","Bitcount Prop Single Ink:123456789","Bitcount Prop Single:123456789","Bitcount Single Ink:123456789","Bitcount Single:123456789","Bitcount:123456789","Bitter:123456789","Black And White Picture:4","Black Han Sans:4","Black Ops One:4","Blaka Hollow:4","Blaka Ink:4","Blaka:4","Blinker:12346789","Bodoni Moda SC:456789","Bodoni Moda:456789","Bokor:4","Boldonse:4","Bona Nova SC:47","Bona Nova:47","Bonbon:4","Bonheur Royale:4","Boogaloo:4","Borel:4","Bowlby One SC:4","Bowlby One:4","Bpmf Huninn:4","Bpmf Iansui:4","Bpmf Zihi Kai Std:4","Braah One:4","Brawler:47","Bree Serif:4","Bricolage Grotesque:2345678","Bruno Ace SC:4","Bruno Ace:4","Brygada 1918:4567","Bubblegum Sans:4","Bubbler One:4","Buda:3","Buenard:4567","Bungee Hairline:4","Bungee Inline:4","Bungee Outline:4","Bungee Shade:4","Bungee Spice:4","Bungee Tint:4","Bungee:4","Butcherman:4","Butterfly Kids:4","Bytesized:4","Caacupe One:4","Cabin Condensed:4567","Cabin Sketch:47","Cabin:4567","Cactus Classical Serif:4","Caesar Dressing:4","Cagliostro:4","Cairo Play:23456789","Cairo:23456789","Cal Sans:4","Caladea:47","Calistoga:4","Calligraffitti:4","Cambay:47","Cambo:4","Candal:4","Cantarell:47","Cantata One:4","Cantora One:4","Caprasimo:4","Capriola:4","Caramel:4","Carattere:4","Cardo:47","Carlito:47","Carme:4","Carrois Gothic SC:4","Carrois Gothic:4","Carter One:4","Cascadia Code:234567","Cascadia Mono:234567","Castoro Titling:4","Castoro:4567","Catamaran:123456789","Caudex:47","Cause:123456789","Caveat Brush:4","Caveat:4567","Cedarville Cursive:4","Ceviche One:4","Chakra Petch:34567","Changa One:4","Changa:2345678","Chango:4","Charis SIL:47","Charm:47","Charmonman:47","Chathura:13478","Chau Philomene One:4","Chela One:4","Chelsea Market:4","Chenla:4","Cherish:4","Cherry Bomb One:4","Cherry Cream Soda:4","Cherry Swash:47","Chewy:4","Chicle:4","Chilanka:4","Chiron GoRound TC:23456789","Chiron Hei HK:23456789","Chiron Sung HK:23456789","Chivo Mono:123456789","Chivo:123456789","Chocolate Classical Sans:4","Chokokutai:4","Chonburi:4","Cinzel Decorative:479","Cinzel:456789","Clarity City:123456789","Clicker Script:4","Climate Crisis:4","Coda:48","Codystar:34","Coiny:4","Combo:4","Comfortaa:34567","Comforter Brush:4","Comforter:4","Comic Neue:347","Comic Relief:47","Coming Soon:4","Comme:123456789","Commissioner:123456789","Concert One:4","Condiment:4","Content:47","Contrail One:4","Convergence:4","Cookie:4","Copse:4","Coral Pixels:4","Corben:47","Corinthia:47","Cormorant Garamond:34567","Cormorant Infant:34567","Cormorant SC:34567","Cormorant Unicase:34567","Cormorant Upright:34567","Cormorant:34567","Cossette Texte:47","Cossette Titre:47","Courgette:4","Courier Prime:47","Cousine:47","Coustard:49","Covered By Your Grace:4","Crafty Girls:4","Creepster:4","Crete Round:4","Crimson Pro:23456789","Crimson Text:467","Croissant One:4","Crushed:4","Cuprum:4567","Cute Font:4","Cutive Mono:4","Cutive:4","DM Mono:345","DM Sans:123456789","DM Serif Display:4","DM Serif Text:4","Dai Banna SIL:34567","Damion:4","Dancing Script:4567","Danfo:4","Dangrek:4","Darker Grotesque:3456789","Darumadrop One:4","Datatype:123456789","David Libre:457","Dawning of a New Day:4","Days One:4","Dekko:4","Dela Gothic One:4","Delicious Handrawn:4","Delius Swash Caps:4","Delius Unicase:47","Delius:4","Della Respira:4","Denk One:4","Devonshire:4","Dhurjati:4","Didact Gothic:4","Diphylleia:4","Diplomata SC:4","Diplomata:4","Do Hyeon:4","Dokdo:4","Domine:4567","Donegal One:4","Dongle:347","Doppio One:4","Dorsa:4","Dosis:2345678","DotGothic16:4","Doto:123456789","Dr Sugiyama:4","Duru Sans:4","DynaPuff:4567","Dynalight:4","EB Garamond:45678","Eagle Lake:4","East Sea Dokdo:4","Eater:4","Economica:47","Eczar:45678","Edu AU VIC WA NT Arrows:4567","Edu AU VIC WA NT Dots:4567","Edu AU VIC WA NT Guides:4567","Edu AU VIC WA NT Hand:4567","Edu AU VIC WA NT Pre:4567","Edu NSW ACT Cursive:4567","Edu NSW ACT Foundation:4567","Edu NSW ACT Hand Pre:4567","Edu QLD Beginner:4567","Edu QLD Hand:4567","Edu SA Beginner:4567","Edu SA Hand:4567","Edu TAS Beginner:4567","Edu VIC WA NT Beginner:4567","Edu VIC WA NT Hand Pre:4567","Edu VIC WA NT Hand:4567","El Messiri:4567","Electrolize:4","Elms Sans:123456789","Elsie Swash Caps:49","Elsie:49","Emblema One:4","Emilys Candy:4","Encode Sans Condensed:123456789","Encode Sans Expanded:123456789","Encode Sans SC:123456789","Encode Sans Semi Condensed:123456789","Encode Sans Semi Expanded:123456789","Encode Sans:123456789","Engagement:4","Englebert:4","Enriqueta:4567","Ephesis:4","Epilogue:123456789","Epunda Sans:3456789","Epunda Slab:3456789","Erica One:4","Esteban:4","Estedad:123456789","Estonia:4","Euphoria Script:4","Ewert:4","Exile:4","Exo 2:123456789","Exo:123456789","Expletus Sans:4567","Explora:4","Faculty Glyphic:4","Fahkwang:234567","Familjen Grotesk:4567","Fanwood Text:4","Farro:3457","Farsan:4","Fascinate Inline:4","Fascinate:4","Faster One:4","Fasthand:4","Fauna One:4","Faustina:345678","Federant:4","Federo:4","Felipa:4","Fenix:4","Festive:4","Figtree:3456789","Finger Paint:4","Finlandica Headline:123456789","Finlandica Text:123456789","Fira Code:34567","Fira Mono:457","Fira Sans Condensed:123456789","Fira Sans Extra Condensed:123456789","Fira Sans:123456789","Firjar:12345678","Fjalla One:4","Fjord One:4","Flamenco:34","Flavors:4","Fleur De Leah:4","Flow Block:4","Flow Circular:4","Flow Rounded:4","Foldit:123456789","Fondamento:4","Fontdiner Swanky:4","Forum:4","Fragment Mono:4","Francois One:4","Frank Ruhl Libre:3456789","Fraunces:123456789","Freckle Face:4","Fredericka the Great:4","Fredoka:34567","Freehand:4","Freeman:4","Fresca:4","Frijole:4","Fruktur:4","Fugaz One:4","Fuggles:4","Funnel Display:345678","Funnel Sans:345678","Fustat:2345678","Fuzzy Bubbles:47","GFS Didot:4","GFS Neohellenic:47","Ga Maamli:4","Gabarito:456789","Gabriela:4","Gaegu:347","Gafata:4","Gajraj One:4","Galada:4","Galdeano:4","Galindo:4","Gamja Flower:4","Gantari:123456789","Gasoek One:4","Gayathri:147","Geist Mono:123456789","Geist Pixel:4","Geist:123456789","Gelasio:4567","Gemunu Libre:2345678","Genos:123456789","Gentium Book Plus:47","Gentium Plus:47","Geo:4","Geologica:123456789","Geom:3456789","Geomini:2345678","Georama:123456789","Geostar Fill:4","Geostar:4","Germania One:4","Gideon Roman:4","Gidole:4","Gidugu:4","Gilda Display:4","Girassol:4","Give You Glory:4","Glass Antiqua:4","Glegoo:47","Gloock:4","Gloria Hallelujah:4","Glory:12345678","Gluten:123456789","Goblin One:4","Gochi Hand:4","Goldman:47","Golos Text:456789","Google Sans Code:345678","Google Sans Flex:123456789","Google Sans:4567","Gorditas:47","Gothic A1:123456789","Gotu:4","Goudy Bookletter 1911:4","Gowun Batang:47","Gowun Dodum:4","Graduate:4","Grand Hotel:4","Grandiflora One:4","Grandstander:123456789","Grape Nuts:4","Gravitas One:4","Great Vibes:4","Grechen Fuemen:4","Grenze Gotisch:123456789","Grenze:123456789","Grey Qo:4","Griffy:4","Gruppo:4","Gudea:47","Gugi:4","Gulzar:4","Gupter:457","Gurajada:4","Gveret Levin:4","Gwendolyn:47","Habibi:4","Hachi Maru Pop:4","Hahmlet:123456789","Halant:34567","Hammersmith One:4","Hanalei Fill:4","Hanalei:4","Handjet:123456789","Handlee:4","Hanken Grotesk:123456789","Hanuman:123456789","Happy Monkey:4","Harmattan:4567","Headland One:4","Hedvig Letters Sans:4","Hedvig Letters Serif:4","Heebo:123456789","Henny Penny:4","Hepta Slab:123456789","Herr Von Muellerhoff:4","Hi Melody:4","Hibur Mono:4","Hina Mincho:4","Hind Guntur:34567","Hind Madurai:34567","Hind Mysuru:34567","Hind Siliguri:34567","Hind Vadodara:34567","Hind:34567","Holtwood One SC:4","Homemade Apple:4","Homenaje:4","Honk:4","Host Grotesk:345678","Hubballi:4","Hubot Sans:23456789","Huninn:4","Hurricane:4","IBM Plex Mono:1234567","IBM Plex Sans Arabic:1234567","IBM Plex Sans Condensed:1234567","IBM Plex Sans Devanagari:1234567","IBM Plex Sans Hebrew:1234567","IBM Plex Sans JP:1234567","IBM Plex Sans KR:1234567","IBM Plex Sans Thai Looped:1234567","IBM Plex Sans Thai:1234567","IBM Plex Sans:1234567","IBM Plex Serif:1234567","IM Fell DW Pica SC:4","IM Fell DW Pica:4","IM Fell Double Pica SC:4","IM Fell Double Pica:4","IM Fell English SC:4","IM Fell English:4","IM Fell French Canon SC:4","IM Fell French Canon:4","IM Fell Great Primer SC:4","IM Fell Great Primer:4","Iansui:4","Ibarra Real Nova:4567","Iceberg:4","Iceland:4","Idiqlat:234","Imbue:123456789","Imperial Script:4","Imprima:4","Inclusive Sans:34567","Inconsolata:23456789","Inder:4","Indie Flower:4","Ingrid Darling:4","Inika:47","Inknut Antiqua:3456789","Inria Sans:347","Inria Serif:347","Inspiration:4","Instrument Sans:4567","Instrument Serif:4","Intel One Mono:34567","Inter Tight:123456789","Inter:123456789","Iosevka Charon Mono:3457","Iosevka Charon:3457","Irish Grover:4","Island Moments:4","Isometra:4","Istok Web:47","Italiana:4","Italianno:4","Itim:4","Jacquard 12 Charted:4","Jacquard 12:4","Jacquard 24 Charted:4","Jacquard 24:4","Jacquarda Bastarda 9 Charted:4","Jacquarda Bastarda 9:4","Jacques Francois Shadow:4","Jacques Francois:4","Jaini Purva:4","Jaini:4","Jaldi:47","Jaro:4","Jersey 10 Charted:4","Jersey 10:4","Jersey 15 Charted:4","Jersey 15:4","Jersey 20 Charted:4","Jersey 20:4","Jersey 25 Charted:4","Jersey 25:4","JetBrains Mono:12345678","Jim Nightshade:4","Joan:4","Jockey One:4","Jolly Lodger:4","Jomhuria:4","Jomolhari:4","Josefin Sans:1234567","Josefin Slab:1234567","Jost:123456789","Joti One:4","Jua:4","Judson:47","Julee:4","Julius Sans One:4","Junge:4","Jura:34567","Just Another Hand:4","Just Me Again Down Here:4","K2D:12345678","Kablammo:4","Kadwa:47","Kaisei Decol:457","Kaisei HarunoUmi:457","Kaisei Opti:457","Kaisei Tokumin:4578","Kalam:347","Kalnia Glaze:1234567","Kalnia:1234567","Kameron:4567","Kanchenjunga:4567","Kanit:123456789","Kantumruy Pro:1234567","Kapakana:34","Karantina:347","Karla Tamil Inclined:47","Karla Tamil Upright:47","Karla:2345678","Karma:34567","Katibeh:4","Kaushan Script:4","Kavivanar:4","Kavoon:4","Kay Pho Du:4567","Kdam Thmor Pro:4","Keania One:4","Kedebideri:456789","Kelly Slab:4","Kenia:4","Khand:34567","Khmer:4","Khula:34678","Kings:4","Kirang Haerang:4","Kite One:4","Kiwi Maru:345","Klee One:46","Knewave:4","KoHo:234567","Kodchasan:234567","Kode Mono:4567","Koh Santepheap:13479","Kolker Brush:4","Konkhmer Sleokchher:4","Kosugi Maru:4","Kosugi:4","Kotta One:4","Koulen:4","Kranky:4","Kreon:34567","Kripa:123456789","Kristi:4","Krona One:4","Krub:234567","Kufam:456789","Kulim Park:23467","Kumar One Outline:4","Kumar One:4","Kumbh Sans:123456789","Kurale:4","LINE Seed JP:1478","LXGW Marker Gothic:4","LXGW WenKai Mono TC:347","LXGW WenKai TC:347","La Belle Aurore:4","Labrada:123456789","Lacquer:4","Laila:34567","Lakki Reddy:4","Lalezar:4","Lancelot:4","Langar:4","Lateef:2345678","Lato:13479","Lavishly Yours:4","League Gothic:4","League Script:4","League Spartan:123456789","Leckerli One:4","Ledger:4","Lekton:47","Lemon:4","Lemonada:34567","Lexend Deca:123456789","Lexend Exa:123456789","Lexend Giga:123456789","Lexend Mega:123456789","Lexend Peta:123456789","Lexend Tera:123456789","Lexend Zetta:123456789","Lexend:123456789","Libertinus Keyboard:4","Libertinus Math:4","Libertinus Mono:4","Libertinus Sans:47","Libertinus Serif Display:4","Libertinus Serif:467","Libre Barcode 128 Text:4","Libre Barcode 128:4","Libre Barcode 39 Extended Text:4","Libre Barcode 39 Extended:4","Libre Barcode 39 Text:4","Libre Barcode 39:4","Libre Barcode EAN13 Text:4","Libre Baskerville:4567","Libre Bodoni:4567","Libre Caslon Condensed:4567","Libre Caslon Display:4","Libre Caslon Text:47","Libre Franklin:123456789","Licorice:4","Life Savers:478","Lilex:1234567","Lilita One:4","Lily Script One:4","Limelight:4","Linden Hill:4","Linefont:123456789","Lisu Bosa:23456789","Liter:4","Literata:23456789","Liu Jian Mao Cao:4","Livvic:12345679","Lobster Two:47","Lobster:4","Londrina Outline:4","Londrina Shadow:4","Londrina Sketch:4","Londrina Solid:1349","Long Cang:4","Lora:4567","Love Light:4","Love Ya Like A Sister:4","Loved by the King:4","Lovers Quarrel:4","Luckiest Guy:4","Lugrasimo:4","Lumanosimo:4","Lunasima:47","Lusitana:47","Lustria:4","Luxurious Roman:4","Luxurious Script:4","M PLUS 1 Code:1234567","M PLUS 1:123456789","M PLUS 1p:1345789","M PLUS 2:123456789","M PLUS Code Latin:1234567","M PLUS Rounded 1c:1345789","M PLUS U:123456789","Ma Shan Zheng:4","Macondo Swash Caps:4","Macondo:4","Mada:23456789","Madimi One:4","Magra:47","Maiden Orange:4","Maitree:234567","Major Mono Display:4","Mako:4","Mali:234567","Mallanna:4","Maname:4","Mandali:4","Manjari:147","Manrope:2345678","Mansalva:4","Manuale:345678","Manufacturing Consent:4","Marcellus SC:4","Marcellus:4","Marck Script:4","Margarine:4","Marhey:34567","Markazi Text:4567","Marko One:4","Marmelad:4","Martel Sans:2346789","Martel:2346789","Martian Mono:12345678","Marvel:47","Matangi:3456789","Mate SC:4","Mate:4","Matemasie:4","Maven Pro:456789","McLaren:4","Mea Culpa:4","Meddon:4","MedievalSharp:4","Medula One:4","Meera Inimai:4","Megrim:4","Meie Script:4","Menbere:1234567","Meow Script:4","Merienda:3456789","Merriweather Sans:345678","Merriweather:3456789","Metal Mania:4","Metal:4","Metamorphous:4","Metrophobic:4","Michroma:4","Micro 5 Charted:4","Micro 5:4","Milonga:4","Miltonian Tattoo:4","Miltonian:4","Mina:47","Mingzat:4","Miniver:4","Miranda Sans:4567","Miriam Libre:4567","Mirza:4567","Miss Fajardose:4","Mitr:234567","Mochiy Pop One:4","Mochiy Pop P One:4","Modak:4","Modern Antiqua:4","Moderustic:345678","Mogra:4","Mohave:34567","Moirai One:4","Molengo:4","Molle:4","Momo Signature:4","Momo Trust Display:4","Momo Trust Sans:2345678","Mona Sans:23456789","Monda:4567","Monofett:4","Monomakh:4","Monomaniac One:4","Monoton:4","Monsieur La Doulaise:4","Montaga:4","Montagu Slab:1234567","MonteCarlo:4","Montenegrin Gothic One:4","Montez:4","Montserrat Alternates:123456789","Montserrat Underline:123456789","Montserrat:123456789","Moo Lah Lah:4","Mooli:4","Moon Dance:4","Moul:4","Moulpali:4","Mountains of Christmas:47","Mouse Memoirs:4","Mozilla Headline:234567","Mozilla Text:234567","Mr Bedfort:4","Mr Dafoe:4","Mr De Haviland:4","Mrs Saint Delafield:4","Mrs Sheppards:4","Ms Madi:4","Mukta Mahee:2345678","Mukta Malar:2345678","Mukta Vaani:2345678","Mukta:2345678","Mulish:23456789","Murecho:123456789","MuseoModerno:123456789","My Soul:4","Mynerve:4","Mystery Quest:4","NTR:4","Nabla:4","Namdhinggo:45678","Nanum Brush Script:4","Nanum Gothic Coding:47","Nanum Gothic:478","Nanum Myeongjo:478","Nanum Pen Script:4","Narnoor:45678","Nata Sans:123456789","National Park:2345678","Neonderthaw:4","Nerko One:4","Neucha:4","Neuton:23478","New Amsterdam:4","New Rocker:4","New Tegomin:4","News Cycle:47","Newsreader:2345678","Niconne:4","Niramit:234567","Nixie One:4","Nobile:457","Nokora:123456789","Norican:4","Nosifer:4","Notable:4","Nothing You Could Do:4","Noticia Text:47","Noto Color Emoji:4","Noto Emoji:34567","Noto Kufi Arabic:123456789","Noto Music:4","Noto Naskh Arabic:4567","Noto Nastaliq Urdu:4567","Noto Rashi Hebrew:123456789","Noto Sans Adlam Unjoined:4567","Noto Sans Adlam:4567","Noto Sans Anatolian Hieroglyphs:4","Noto Sans Arabic:123456789","Noto Sans Armenian:123456789","Noto Sans Avestan:4","Noto Sans Balinese:4567","Noto Sans Bamum:4567","Noto Sans Bassa Vah:4567","Noto Sans Batak:4","Noto Sans Bengali:123456789","Noto Sans Bhaiksuki:4","Noto Sans Brahmi:4","Noto Sans Buginese:4","Noto Sans Buhid:4","Noto Sans Canadian Aboriginal:123456789","Noto Sans Carian:4","Noto Sans Caucasian Albanian:4","Noto Sans Chakma:4","Noto Sans Cham:123456789","Noto Sans Cherokee:123456789","Noto Sans Chorasmian:4","Noto Sans Coptic:4","Noto Sans Cuneiform:4","Noto Sans Cypriot:4","Noto Sans Cypro Minoan:4","Noto Sans Deseret:4","Noto Sans Devanagari:123456789","Noto Sans Display:123456789","Noto Sans Duployan:47","Noto Sans Egyptian Hieroglyphs:4","Noto Sans Elbasan:4","Noto Sans Elymaic:4","Noto Sans Ethiopic:123456789","Noto Sans Georgian:123456789","Noto Sans Glagolitic:4","Noto Sans Gothic:4","Noto Sans Grantha:4","Noto Sans Gujarati:123456789","Noto Sans Gunjala Gondi:4567","Noto Sans Gurmukhi:123456789","Noto Sans HK:123456789","Noto Sans Hanifi Rohingya:4567","Noto Sans Hanunoo:4","Noto Sans Hatran:4","Noto Sans Hebrew:123456789","Noto Sans Imperial Aramaic:4","Noto Sans Indic Siyaq Numbers:4","Noto Sans Inscriptional Pahlavi:4","Noto Sans Inscriptional Parthian:4","Noto Sans JP:123456789","Noto Sans Javanese:4567","Noto Sans KR:123456789","Noto Sans Kaithi:4","Noto Sans Kannada:123456789","Noto Sans Kawi:4567","Noto Sans Kayah Li:4567","Noto Sans Kharoshthi:4","Noto Sans Khmer:123456789","Noto Sans Khojki:4","Noto Sans Khudawadi:4","Noto Sans Lao Looped:123456789","Noto Sans Lao:123456789","Noto Sans Lepcha:4","Noto Sans Limbu:4","Noto Sans Linear A:4","Noto Sans Linear B:4","Noto Sans Lisu:4567","Noto Sans Lycian:4","Noto Sans Lydian:4","Noto Sans Mahajani:4","Noto Sans Malayalam:123456789","Noto Sans Mandaic:4","Noto Sans Manichaean:4","Noto Sans Marchen:4","Noto Sans Masaram Gondi:4","Noto Sans Math:4","Noto Sans Mayan Numerals:4","Noto Sans Medefaidrin:4567","Noto Sans Meetei Mayek:123456789","Noto Sans Mende Kikakui:4","Noto Sans Meroitic:4","Noto Sans Miao:4","Noto Sans Modi:4","Noto Sans Mongolian:4","Noto Sans Mono:123456789","Noto Sans Mro:4","Noto Sans Multani:4","Noto Sans Myanmar:123456789","Noto Sans NKo Unjoined:4567","Noto Sans NKo:4","Noto Sans Nabataean:4","Noto Sans Nag Mundari:4567","Noto Sans Nandinagari:4","Noto Sans New Tai Lue:4567","Noto Sans Newa:4","Noto Sans Nushu:4","Noto Sans Ogham:4","Noto Sans Ol Chiki:4567","Noto Sans Old Hungarian:4","Noto Sans Old Italic:4","Noto Sans Old North Arabian:4","Noto Sans Old Permic:4","Noto Sans Old Persian:4","Noto Sans Old Sogdian:4","Noto Sans Old South Arabian:4","Noto Sans Old Turkic:4","Noto Sans Oriya:123456789","Noto Sans Osage:4","Noto Sans Osmanya:4","Noto Sans Pahawh Hmong:4","Noto Sans Palmyrene:4","Noto Sans Pau Cin Hau:4","Noto Sans PhagsPa:4","Noto Sans Phoenician:4","Noto Sans Psalter Pahlavi:4","Noto Sans Rejang:4","Noto Sans Runic:4","Noto Sans SC:123456789","Noto Sans Samaritan:4","Noto Sans Saurashtra:4","Noto Sans Sharada:4","Noto Sans Shavian:4","Noto Sans Siddham:4","Noto Sans SignWriting:4","Noto Sans Sinhala:123456789","Noto Sans Sogdian:4","Noto Sans Sora Sompeng:4567","Noto Sans Soyombo:4","Noto Sans Sundanese:4567","Noto Sans Sunuwar:4","Noto Sans Syloti Nagri:4","Noto Sans Symbols 2:4","Noto Sans Symbols:123456789","Noto Sans Syriac Eastern:123456789","Noto Sans Syriac Western:123456789","Noto Sans Syriac:123456789","Noto Sans TC:123456789","Noto Sans Tagalog:4","Noto Sans Tagbanwa:4","Noto Sans Tai Le:4","Noto Sans Tai Tham:4567","Noto Sans Tai Viet:4","Noto Sans Takri:4","Noto Sans Tamil Supplement:4","Noto Sans Tamil:123456789","Noto Sans Tangsa:4567","Noto Sans Telugu:123456789","Noto Sans Thaana:123456789","Noto Sans Thai Looped:123456789","Noto Sans Thai:123456789","Noto Sans Tifinagh:4","Noto Sans Tirhuta:4","Noto Sans Ugaritic:4","Noto Sans Vai:4","Noto Sans Vithkuqi:4567","Noto Sans Wancho:4","Noto Sans Warang Citi:4","Noto Sans Yi:4","Noto Sans Zanabazar Square:4","Noto Sans:123456789","Noto Serif Ahom:4","Noto Serif Armenian:123456789","Noto Serif Balinese:4","Noto Serif Bengali:123456789","Noto Serif Devanagari:123456789","Noto Serif Display:123456789","Noto Serif Dives Akuru:4","Noto Serif Dogra:4","Noto Serif Ethiopic:123456789","Noto Serif Georgian:123456789","Noto Serif Grantha:4","Noto Serif Gujarati:123456789","Noto Serif Gurmukhi:123456789","Noto Serif HK:23456789","Noto Serif Hebrew:123456789","Noto Serif Hentaigana:23456789","Noto Serif JP:23456789","Noto Serif KR:23456789","Noto Serif Kannada:123456789","Noto Serif Khitan Small Script:4","Noto Serif Khmer:123456789","Noto Serif Khojki:4567","Noto Serif Lao:123456789","Noto Serif Makasar:4","Noto Serif Malayalam:123456789","Noto Serif Myanmar:123456789","Noto Serif NP Hmong:4567","Noto Serif Old Uyghur:4","Noto Serif Oriya:4567","Noto Serif Ottoman Siyaq:4","Noto Serif SC:23456789","Noto Serif Sinhala:123456789","Noto Serif TC:23456789","Noto Serif Tamil:123456789","Noto Serif Tangut:4","Noto Serif Telugu:123456789","Noto Serif Thai:123456789","Noto Serif Tibetan:123456789","Noto Serif Todhri:4","Noto Serif Toto:4567","Noto Serif Vithkuqi:4567","Noto Serif Yezidi:4567","Noto Serif:123456789","Noto Traditional Nushu:34567","Noto Znamenny Musical Notation:4","Nova Cut:4","Nova Flat:4","Nova Mono:4","Nova Oval:4","Nova Round:4","Nova Script:4","Nova Slim:4","Nova Square:4","Numans:4","Nunito Sans:23456789","Nunito:23456789","Nuosu SIL:4","Odibee Sans:4","Odor Mean Chey:4","Offside:4","Oi:4","Ojuju:2345678","Old Standard TT:47","Oldenburg:4","Ole:4","Oleo Script Swash Caps:47","Oleo Script:47","Onest:123456789","Oooh Baby:4","Open Sans:345678","Oranienbaum:4","Orbit:4","Orbitron:456789","Oregano:4","Orelega One:4","Orienta:4","Original Surfer:4","Oswald:234567","Outfit:123456789","Over the Rainbow:4","Overlock SC:4","Overlock:479","Overpass Mono:34567","Overpass:123456789","Ovo:4","Oxanium:2345678","Oxygen Mono:4","Oxygen:347","PT Mono:4","PT Sans Caption:47","PT Sans Narrow:47","PT Sans:47","PT Serif Caption:4","PT Serif:47","Pacifico:4","Padauk:47","Padyakke Expanded One:4","Palanquin Dark:4567","Palanquin:1234567","Palette Mosaic:4","Pangolin:4","Paprika:4","Parastoo:4567","Parisienne:4","Parkinsans:345678","Passero One:4","Passion One:479","Passions Conflict:4","Pathway Extreme:123456789","Pathway Gothic One:4","Patrick Hand SC:4","Patrick Hand:4","Pattaya:4","Patua One:4","Pavanam:4","Paytone One:4","Peddana:4","Peralta:4","Permanent Marker:4","Petemoss:4","Petit Formal Script:4","Petrona:123456789","Phetsarath:47","Philosopher:47","Phudu:3456789","Piazzolla:123456789","Piedra:4","Pinyon Script:4","Pirata One:4","Pixelify Sans:4567","Plaster:4","Platypi:345678","Play:47","Playball:4","Playfair Display SC:479","Playfair Display:456789","Playfair:3456789","Playpen Sans Arabic:12345678","Playpen Sans Deva:12345678","Playpen Sans Hebrew:12345678","Playpen Sans Thai:12345678","Playpen Sans:12345678","Playwrite AR Guides:4","Playwrite AR:1234","Playwrite AT Guides:4","Playwrite AT:1234","Playwrite AU NSW Guides:4","Playwrite AU NSW:1234","Playwrite AU QLD Guides:4","Playwrite AU QLD:1234","Playwrite AU SA Guides:4","Playwrite AU SA:1234","Playwrite AU TAS Guides:4","Playwrite AU TAS:1234","Playwrite AU VIC Guides:4","Playwrite AU VIC:1234","Playwrite BE VLG Guides:4","Playwrite BE VLG:1234","Playwrite BE WAL Guides:4","Playwrite BE WAL:1234","Playwrite BR Guides:4","Playwrite BR:1234","Playwrite CA Guides:4","Playwrite CA:1234","Playwrite CL Guides:4","Playwrite CL:1234","Playwrite CO Guides:4","Playwrite CO:1234","Playwrite CU Guides:4","Playwrite CU:1234","Playwrite CZ Guides:4","Playwrite CZ:1234","Playwrite DE Grund Guides:4","Playwrite DE Grund:1234","Playwrite DE LA Guides:4","Playwrite DE LA:1234","Playwrite DE SAS Guides:4","Playwrite DE SAS:1234","Playwrite DE VA Guides:4","Playwrite DE VA:1234","Playwrite DK Loopet Guides:4","Playwrite DK Loopet:1234","Playwrite DK Uloopet Guides:4","Playwrite DK Uloopet:1234","Playwrite ES Deco Guides:4","Playwrite ES Deco:1234","Playwrite ES Guides:4","Playwrite ES:1234","Playwrite FR Moderne Guides:4","Playwrite FR Moderne:1234","Playwrite FR Trad Guides:4","Playwrite FR Trad:1234","Playwrite GB J Guides:4","Playwrite GB J:1234","Playwrite GB S Guides:4","Playwrite GB S:1234","Playwrite HR Guides:4","Playwrite HR Lijeva Guides:4","Playwrite HR Lijeva:1234","Playwrite HR:1234","Playwrite HU Guides:4","Playwrite HU:1234","Playwrite ID Guides:4","Playwrite ID:1234","Playwrite IE Guides:4","Playwrite IE:1234","Playwrite IN Guides:4","Playwrite IN:1234","Playwrite IS Guides:4","Playwrite IS:1234","Playwrite IT Moderna Guides:4","Playwrite IT Moderna:1234","Playwrite IT Trad Guides:4","Playwrite IT Trad:1234","Playwrite MX Guides:4","Playwrite MX:1234","Playwrite NG Modern Guides:4","Playwrite NG Modern:1234","Playwrite NL Guides:4","Playwrite NL:1234","Playwrite NO Guides:4","Playwrite NO:1234","Playwrite NZ Basic Guides:4","Playwrite NZ Basic:1234","Playwrite NZ Guides:4","Playwrite NZ:1234","Playwrite PE Guides:4","Playwrite PE:1234","Playwrite PL Guides:4","Playwrite PL:1234","Playwrite PT Guides:4","Playwrite PT:1234","Playwrite RO Guides:4","Playwrite RO:1234","Playwrite SK Guides:4","Playwrite SK:1234","Playwrite TZ Guides:4","Playwrite TZ:1234","Playwrite US Modern Guides:4","Playwrite US Modern:1234","Playwrite US Trad Guides:4","Playwrite US Trad:1234","Playwrite VN Guides:4","Playwrite VN:1234","Playwrite ZA Guides:4","Playwrite ZA:1234","Pliant:123456789","Plus Jakarta Sans:2345678","Pochaevsk:4","Podkova:45678","Poetsen One:4","Poiret One:4","Poller One:4","Poltawski Nowy:4567","Poly:4","Pompiere:4","Ponnala:4","Ponomar:4","Pontano Sans:34567","Poor Story:4","Poppins:123456789","Port Lligat Sans:4","Port Lligat Slab:4","Potta One:4","Pragati Narrow:47","Praise:4","Prata:4","Preahvihear:4","Press Start 2P:4","Pridi:234567","Princess Sofia:4","Prociono:4","Prompt:123456789","Prosto One:4","Protest Guerrilla:4","Protest Revolution:4","Protest Riot:4","Protest Strike:4","Proza Libre:45678","Public Sans:123456789","Puppies Play:4","Puritan:47","Purple Purse:4","Qahiri:4","Quando:4","Quantico:47","Quattrocento Sans:47","Quattrocento:47","Questrial:4","Quicksand:34567","Quintessential:4","Qwigley:4","Qwitcher Grypen:47","REM:123456789","Racing Sans One:4","Radio Canada Big:4567","Radio Canada:34567","Radley:4","Rajdhani:34567","Rakkas:4","Raleway Dots:4","Raleway:123456789","Ramabhadra:4","Ramaraja:4","Rambla:47","Rammetto One:4","Rampart One:4","Ramsina:4","Ranchers:4","Rancho:4","Ranga:47","Rasa:34567","Rationale:4","Ravi Prakash:4","Readex Pro:234567","Recursive:3456789","Red Hat Display:3456789","Red Hat Mono:34567","Red Hat Text:34567","Red Rose:34567","Redacted Script:347","Redacted:4","Redaction 100:47","Redaction 10:47","Redaction 20:47","Redaction 35:47","Redaction 50:47","Redaction 70:47","Redaction:47","Reddit Mono:23456789","Reddit Sans Condensed:23456789","Reddit Sans:23456789","Redressed:4","Reem Kufi Fun:4567","Reem Kufi Ink:4","Reem Kufi:4567","Reenie Beanie:4","Reggae One:4","Rethink Sans:45678","Revalia:4","Rhodium Libre:4","Ribeye Marrow:4","Ribeye:4","Righteous:4","Risque:4","Road Rage:4","Roboto Condensed:123456789","Roboto Flex:123456789","Roboto Mono:1234567","Roboto Serif:123456789","Roboto Slab:123456789","Roboto:123456789","Rochester:4","Rock 3D:4","Rock Salt:4","RocknRoll One:4","Rokkitt:123456789","Romanesco:4","Ropa Sans:4","Rosario:34567","Rosarivo:4","Rouge Script:4","Rowdies:347","Rozha One:4","Rubik 80s Fade:4","Rubik Beastly:4","Rubik Broken Fax:4","Rubik Bubbles:4","Rubik Burned:4","Rubik Dirt:4","Rubik Distressed:4","Rubik Doodle Shadow:4","Rubik Doodle Triangles:4","Rubik Gemstones:4","Rubik Glitch Pop:4","Rubik Glitch:4","Rubik Iso:4","Rubik Lines:4","Rubik Maps:4","Rubik Marker Hatch:4","Rubik Maze:4","Rubik Microbe:4","Rubik Mono One:4","Rubik Moonrocks:4","Rubik Pixels:4","Rubik Puddles:4","Rubik Scribble:4","Rubik Spray Paint:4","Rubik Storm:4","Rubik Vinyl:4","Rubik Wet Paint:4","Rubik:3456789","Ruda:456789","Rufina:47","Ruge Boogie:4","Ruluko:4","Rum Raisin:4","Ruslan Display:4","Russo One:4","Ruthie:4","Ruwudu:4567","Rye:4","SN Pro:23456789","STIX Two Math:4","STIX Two Text:4567","SUSE Mono:12345678","SUSE:123456789","Sacramento:4","Sahitya:47","Sail:4","Saira Condensed:123456789","Saira Extra Condensed:123456789","Saira Semi Condensed:123456789","Saira Stencil:123456789","Saira:123456789","Salsa:4","Sanchez:4","Sancreek:4","Sankofa Display:4","Sansation:347","Sansita Swashed:3456789","Sansita:4789","Sarabun:12345678","Sarala:47","Sarina:4","Sarpanch:456789","Sassy Frass:4","Satisfy:4","Savate:23456789","Sawarabi Gothic:4","Sawarabi Mincho:4","Scada:47","Scheherazade New:4567","Schibsted Grotesk:456789","Schoolbell:4","Science Gothic:123456789","Scope One:4","Scoutie Sans:2345678","Seaweed Script:4","Secular One:4","Sedan SC:4","Sedan:4","Sedgwick Ave Display:4","Sedgwick Ave:4","Sekuya:4","Sen:45678","Send Flowers:4","Sevillana:4","Seymour One:4","Shadows Into Light Two:4","Shadows Into Light:4","Shafarik:4","Shalimar:4","Shantell Sans:345678","Shanti:4","Share Tech Mono:4","Share Tech:4","Share:47","Shippori Antique B1:4","Shippori Antique:4","Shippori Mincho B1:45678","Shippori Mincho:45678","Shizuru:4","Shojumaru:4","Short Stack:4","Shrikhand:4","Siemreap:4","Sigmar One:4","Sigmar:4","Signika Negative:34567","Signika:34567","Silkscreen:47","Simonetta:49","Single Day:4","Sintony:47","Sirin Stencil:4","Sirivennela:4","Six Caps:4","Sixtyfour Convergence:4","Sixtyfour:4","Skranji:47","Slabo 13px:4","Slabo 27px:4","Slackey:4","Slackside One:4","Smokum:4","Smooch Sans:123456789","Smooch:4","Smythe:4","Sniglet:48","Snippet:4","Snowburst One:4","Sofadi One:4","Sofia Sans Condensed:123456789","Sofia Sans Extra Condensed:123456789","Sofia Sans Semi Condensed:123456789","Sofia Sans:123456789","Sofia:4","Solitreo:4","Solway:34578","Sometype Mono:4567","Song Myung:4","Sono:2345678","Sonsie One:4","Sora:12345678","Sorts Mill Goudy:4","Sour Gummy:123456789","Source Code Pro:23456789","Source Sans 3:23456789","Source Serif 4:23456789","Space Grotesk:34567","Space Mono:47","Special Elite:4","Special Gothic Condensed One:4","Special Gothic Expanded One:4","Special Gothic:4567","Spectral SC:2345678","Spectral:2345678","Spicy Rice:4","Spinnaker:4","Spirax:4","Splash:4","Spline Sans Mono:34567","Spline Sans:34567","Squada One:4","Square Peg:4","Sree Krushnadevaraya:4","Sriracha:4","Srisakdi:47","Staatliches:4","Stack Sans Headline:234567","Stack Sans Notch:234567","Stack Sans Text:234567","Stalemate:4","Stalinist One:4","Stardos Stencil:47","Stick No Bills:2345678","Stick:4","Stint Ultra Condensed:4","Stint Ultra Expanded:4","Stoke:34","Story Script:4","Strait:4","Strichpunkt Sans:456789","Style Script:4","Stylish:4","Sue Ellen Francisco:4","Suez One:4","Sulphur Point:347","Sumana:47","Sunflower:357","Sunshiney:4","Supermercado One:4","Sura:47","Suranna:4","Suravaram:4","Suwannaphum:13479","Swanky and Moo Moo:4","Syncopate:47","Syne Mono:4","Syne Tactile:4","Syne:45678","TASA Explorer:45678","TASA Orbiter:45678","Tac One:4","Tagesschrift:4","Tai Heritage Pro:47","Tajawal:2345789","Tangerine:47","Tapestry:4","Taprom:4","Tauri:4","Taviraj:123456789","Teachers:45678","Teko:34567","Tektur:456789","Telex:4","Tenali Ramakrishna:4","Tenor Sans:4","Text Me One:4","Texturina:123456789","Thasadith:47","The Girl Next Door:4","The Nautigal:47","Tienne:479","TikTok Sans:3456789","Tillana:45678","Tilt Neon:4","Tilt Prism:4","Tilt Warp:4","Timmana:4","Tinos:47","Tiny5 Duo:123456789","Tiny5:123456789","Tiro Bangla:4","Tiro Devanagari Hindi:4","Tiro Devanagari Marathi:4","Tiro Devanagari Sanskrit:4","Tiro Gurmukhi:4","Tiro Kannada:4","Tiro Tamil:4","Tiro Telugu:4","Tirra:456789","Titan One:4","Titillium Web:234679","Tomorrow:123456789","Tourney:123456789","Trade Winds:4","Train One:4","Triodion:4","Trirong:123456789","Trispace:12345678","Trocchi:4","Trochut:47","Truculenta:123456789","Trykker:4","Tsukimi Rounded:34567","Tuffy:47","Tulpen One:4","Turret Road:234578","Twinkle Star:4","Ubuntu Condensed:4","Ubuntu Mono:47","Ubuntu Sans Mono:4567","Ubuntu Sans:12345678","Ubuntu:3457","Uchen:4","Ultra:4","Unbounded:23456789","Uncial Antiqua:4","Underdog:4","Unica One:4","UnifrakturCook:7","UnifrakturMaguntia:4","Unkempt:47","Unlock:4","Unna:47","UoqMunThenKhung:4","Updock:4","Urbanist:123456789","VT323:4","Valley Sans:123456789","Vampiro One:4","Varela Round:4","Varela:4","Varta:34567","Vast Shadow:4","Vazirmatn:123456789","Vend Sans:34567","Vesper Libre:4579","Viaoda Libre:4","Vibes:4","Vibur:4","Victor Mono:1234567","Vidaloka:4","Viga:4","Vina Sans:4","Voces:4","Volkhov:47","Vollkorn SC:4679","Vollkorn:456789","Voltaire:4","Vujahday Script:4","WDXL Lubrifont JP N:4","WDXL Lubrifont SC:4","WDXL Lubrifont TC:4","Waiting for the Sunrise:4","Wallpoet:4","Walter Turncoat:4","Warnes:4","Water Brush:4","Waterfall:4","Wavefont:123456789","Wellfleet:4","Wendy One:4","Whisper:4","WindSong:45","Winky Rough:3456789","Winky Sans:3456789","Wire One:4","Wittgenstein:456789","Wix Madefor Display:45678","Wix Madefor Text:45678","Work Sans:123456789","Workbench:4","Xanh Mono:4","Xmind:123456789","Yaldevi:234567","Yanone Kaffeesatz:234567","Yantramanav:134579","Yarndings 12 Charted:4","Yarndings 12:4","Yarndings 20 Charted:4","Yarndings 20:4","Yatra One:4","Yellowtail:4","Yeon Sung:4","Yeseva One:4","Yesteryear:4","Yomogi:4","Young Serif:4","Yrsa:34567","Ysabeau Infant:123456789","Ysabeau Office:123456789","Ysabeau SC:123456789","Ysabeau:123456789","Yuji Boku:4","Yuji Hentaigana Akari:4","Yuji Hentaigana Akebono:4","Yuji Mai:4","Yuji Syuku:4","Yusei Magic:4","Yuyu Short:4","Yuyu:4","ZCOOL KuaiLe:4","ZCOOL QingKe HuangYou:4","ZCOOL XiaoWei:4","Zain:234789","Zalando Sans Expanded:23456789","Zalando Sans SemiExpanded:23456789","Zalando Sans:23456789","Zen Antique Soft:4","Zen Antique:4","Zen Dots:4","Zen Kaku Gothic Antique:34579","Zen Kaku Gothic New:34579","Zen Kurenaido:4","Zen Loop:4","Zen Maru Gothic:34579","Zen Old Mincho:45679","Zen Tokyo Zoo:4","Zeyada:4","Zhi Mang Xing:4","Zilla Slab Highlight:47","Zilla Slab:34567"];
+const FONT_FAVS=["Poppins","Montserrat","Oswald","Playfair Display","Anton","Bebas Neue","Lora","Pacifico"];
+const loadedFonts={};
+async function loadFontByName(name){
+  name=(name||"").trim();if(!name)return false;
+  const entry=(typeof FONT_INDEX!=="undefined")?FONT_INDEX.find(f=>f.split(":")[0].toLowerCase()===name.toLowerCase()):null;
+  const fam=entry?entry.split(":")[0]:name;
+  const weights=entry?entry.split(":")[1]:"4";const w=(weights.includes("4")?400:parseInt(weights[0])*100);
+  const slug=fam.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  const file=fam.replace(/[^A-Za-z0-9]/g,"")+"_"+w+(w===400?"Regular":w===700?"Bold":"Regular")+".ttf";
+  const url="https://cdn.jsdelivr.net/npm/@expo-google-fonts/"+slug+"@0.2.3/"+file;
+  try{const ff=new FontFace(fam,`url(${url})`);await ff.load();document.fonts.add(ff);loadedFonts[fam]=url;return true}catch(e){return false}
+}
+</script>
+<script>
+"use strict";
+/* ================= Painters ================= */
+function mkCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c}
+function speckle(ctx,w,h,rng,n,cols,sz,alpha){for(let i=0;i<n;i++){ctx.globalAlpha=alpha*(0.4+rng()*0.6);ctx.fillStyle=cols[(rng()*cols.length)|0];const s=sz*(0.5+rng());const x=rng()*w,y=rng()*h;if(S.seamless){for(const ox of[-w,0,w])for(const oy of[-h,0,h])ctx.fillRect(x+ox,y+oy,s,s)}else ctx.fillRect(x,y,s,s)}ctx.globalAlpha=1}
+function softBlob(ctx,x,y,r,col,alpha){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,rgba(col,alpha));g.addColorStop(1,rgba(col,0));ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+function wavyLine(ctx,w,y,rng,col,alpha,amp,lw){ctx.strokeStyle=rgba(col,alpha);ctx.lineWidth=lw;ctx.beginPath();let yy=y;ctx.moveTo(-10,yy);for(let i=0;i<=14;i++){const x=w*i/14;yy=y+Math.sin(x*0.01+rng()*6)*amp+(rng()-0.5)*amp;ctx.lineTo(x,yy)}ctx.stroke()}
+
+const BASE={
+ wood(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);
+   for(let i=0;i<70;i++){wavyLine(c,w,r()*h,r,r()<0.5?S.accent:S.detail,0.10+r()*0.14,3*u,Math.max(1,1.1*u))}
+   for(let i=0;i<5;i++){const x=r()*w,y=r()*h;for(let k=5;k>0;k--){c.strokeStyle=rgba(S.accent,0.20);c.lineWidth=1.2*u;c.beginPath();c.ellipse(x,y,k*4*u,k*2.6*u,0.3,0,7);c.stroke()}}
+   c.fillStyle=rgba(S.accent,0.35);const rows=4;for(let i=1;i<rows;i++){c.fillRect(0,h*i/rows,w,Math.max(1.5,2*u))} },
+ "brushed metal"(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);for(let i=0;i<h*0.9;i++){const y=r()*h;c.strokeStyle=r()<0.5?`rgba(255,255,255,${0.03+r()*0.07})`:`rgba(0,0,0,${0.03+r()*0.07})`;c.lineWidth=1;c.beginPath();c.moveTo(0,y);c.lineTo(w,y+(r()-0.5)*2);c.stroke()}
+   for(let i=0;i<7;i++){softBlob(c,r()*w,r()*h,w*(0.2+r()*0.3),r()<0.5?"#ffffff":S.accent,0.05)} },
+ rust(c,w,h,r){c.fillStyle=mix(S.base,"#2c2622",0.45);c.fillRect(0,0,w,h);for(let i=0;i<h*0.5;i++){const y=r()*h;c.strokeStyle=`rgba(0,0,0,${0.04+r()*0.05})`;c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
+   for(let i=0;i<26;i++)softBlob(c,r()*w,r()*h,w*(0.05+r()*0.16),S.accent,0.10+r()*0.12)},
+ stone(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);
+   for(let i=0;i<26;i++){const x=r()*w,y=r()*h,rad=w*(0.08+r()*0.25);c.fillStyle=rgba(r()<0.5?shade(S.base,0.82):shade(S.base,1.18),0.16);c.beginPath();const n=7;c.moveTo(x+rad,y);for(let k=1;k<=n;k++){const a=k/n*Math.PI*2;c.lineTo(x+Math.cos(a)*rad*(0.6+r()*0.5),y+Math.sin(a)*rad*(0.6+r()*0.5))}c.fill()}
+   speckle(c,w,h,r,2600,[shade(S.base,0.7),shade(S.base,1.3),S.detail],1.6*u,0.20)},
+ concrete(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);
+   speckle(c,w,h,r,6800,[shade(S.base,0.74),shade(S.base,1.26)],1.6*u,0.22);
+   for(let i=0;i<22;i++)softBlob(c,r()*w,r()*h,w*(0.07+r()*0.22),r()<0.5?shade(S.base,0.78):shade(S.base,1.16),0.13);
+   for(let i=0;i<7;i++){const x=r()*w;c.fillStyle=rgba(shade(S.base,0.84),0.10);c.fillRect(x,0,w*0.02+r()*w*0.05,h)}
+   c.strokeStyle=rgba(shade(S.base,0.55),0.30);for(let i=0;i<3;i++){c.lineWidth=1*u;let x=r()*w,y=r()*h;c.beginPath();c.moveTo(x,y);for(let k=0;k<4;k++){x+=(r()-0.5)*44*u;y+=r()*30*u;c.lineTo(x,y)}c.stroke()}},
+ leather(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);const cell=25*u;
+   for(let i=0;i<10;i++)softBlob(c,r()*w,r()*h,w*(0.12+r()*0.25),r()<0.5?shade(S.base,0.86):shade(S.base,1.13),0.13);
+   c.strokeStyle=rgba(shade(S.base,0.6),0.24);c.lineWidth=1;
+   let row=0;for(let y=-cell;y<h+cell;y+=cell,row++){const roff=(row%2?cell*0.4:0)+(r()-0.5)*5*u;for(let x=-cell;x<w+cell;x+=cell){if(r()<0.14)continue;const cw=cell*(0.7+r()*0.6),ch=cell*(0.7+r()*0.6),jx=x+roff+(r()-0.5)*5*u,jy=y+(r()-0.5)*5*u;c.beginPath();c.moveTo(jx,jy+ch*0.2);c.lineTo(jx+cw*0.3,jy);c.lineTo(jx+cw,jy+ch*0.25);c.lineTo(jx+cw*0.75,jy+ch);c.lineTo(jx+cw*0.15,jy+ch*0.9);c.closePath();c.stroke();c.fillStyle=rgba(shade(S.base,1.1),0.04+r()*0.05);c.fill()}}
+   const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,"rgba(255,255,255,0.10)");g.addColorStop(0.5,"rgba(255,255,255,0)");g.addColorStop(1,"rgba(0,0,0,0.12)");c.fillStyle=g;c.fillRect(0,0,w,h)},
+ fabric(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);let u=Math.max(2,3.4*(S.scale/100))*(w/1000);let nx=Math.max(4,Math.round(w/u));if(nx%2)nx++;u=w/nx;let ny=Math.max(4,Math.round(h/u));if(ny%2)ny++;const uh=h/ny;
+   for(let j=0;j<nx;j++){c.fillStyle=rgba(j%2?shade(S.base,0.86):shade(S.base,1.13),0.5);c.fillRect(j*u,0,u/2,h)}
+   for(let i=0;i<ny;i++){c.fillStyle=i%2?"rgba(0,0,0,0.10)":"rgba(255,255,255,0.10)";c.fillRect(0,i*uh,w,uh/2)}
+   speckle(c,w,h,r,900,[shade(S.base,0.7),shade(S.base,1.3)],1.2,0.10)},
+ marble(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);for(let i=0;i<9;i++)softBlob(c,r()*w,r()*h,w*(0.2+r()*0.35),shade(S.base,0.94),0.14);
+   for(let i=0;i<5;i++)softBlob(c,r()*w,r()*h,w*(0.1+r()*0.2),shade(S.base,1.05),0.12)},
+ sand(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);
+   speckle(c,w,h,r,15000,[shade(S.base,0.8),shade(S.base,1.18),S.detail,S.accent],1.5*u,0.5);
+   for(let i=0;i<8;i++){wavyLine(c,w,r()*h,r,shade(S.base,0.9),0.13,6*u,2*u)}},
+ brick(c,w,h,r){c.fillStyle=S.detail;c.fillRect(0,0,w,h);const cols=Math.max(3,Math.round(7*100/S.scale));const bw=w/cols;const rows=Math.max(3,Math.round(h/(bw*0.42)));const bh=h/rows,gap=Math.max(2,w/1000*4);
+   for(let row=0;row<rows;row++){const y=row*bh,off=row%2?bw/2:0;for(let cx=-1;cx<cols+1;cx++){const x=cx*bw+off;const j=(r()-0.5)*0.14;c.fillStyle=shade(mix(S.base,S.accent,r()*0.35),1+j);c.fillRect(x+gap/2,y+gap/2,bw-gap,bh-gap);c.fillStyle=`rgba(0,0,0,${r()*0.08})`;c.fillRect(x+gap/2,y+bh-gap*1.4,bw-gap,gap)}}},
+ "carbon fibre"(c,w,h,r){let u=Math.max(6,13*(S.scale/100))*(w/1000);let nx=Math.max(4,Math.round(w/u));if(nx%2)nx++;u=w/nx;let ny=Math.max(4,Math.round(h/u));if(ny%2)ny++;const uh=h/ny;const A=shade(S.base,1.25),B=shade(S.base,0.7);
+   for(let i=0;i<ny;i++)for(let j=0;j<nx;j++){const x=j*u,y=i*uh;c.fillStyle=(i+j)%2?A:B;c.fillRect(x,y,u,uh);const g=c.createLinearGradient(x,y,x+u,y+uh);g.addColorStop(0,"rgba(255,255,255,0.20)");g.addColorStop(0.5,"rgba(255,255,255,0)");g.addColorStop(1,"rgba(0,0,0,0.20)");c.fillStyle=g;c.fillRect(x,y,u,uh)}},
+ watercolour(c,w,h,r){c.fillStyle=mix(S.base,"#f7f2e7",0.82);c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);
+   const blobs=14+(S.intensity/4|0);for(let i=0;i<blobs;i++){const x=r()*w,y=r()*h,rad=w*(0.08+r()*0.24),col=r()<0.6?S.base:S.accent;
+     for(let k=4;k>0;k--){c.fillStyle=rgba(col,0.05+0.02*k);c.beginPath();const n=9;c.moveTo(x+rad*k/4,y);for(let t=1;t<=n;t++){const a=t/n*Math.PI*2;c.lineTo(x+Math.cos(a)*rad*(k/4)*(0.75+r()*0.4),y+Math.sin(a)*rad*(k/4)*(0.75+r()*0.4))}c.fill()}}
+   speckle(c,w,h,r,700,["#ffffff",shade(S.base,0.9)],1.3*u,0.10)},
+ foil(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const u=w/1000*(S.scale/100);
+   for(let i=0;i<16;i++)softBlob(c,r()*w,r()*h,w*(0.1+r()*0.26),r()<0.55?shade(S.base,0.78):shade(S.base,1.22),0.13);
+   for(let i=0;i<7;i++){const g=c.createLinearGradient(r()*w,0,r()*w,h);g.addColorStop(0,"rgba(255,255,255,0)");g.addColorStop(0.5,`rgba(255,255,255,${0.05+r()*0.07})`);g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,w,h)}
+   c.strokeStyle=rgba(shade(S.base,0.7),0.25);for(let i=0;i<40;i++){c.lineWidth=1;c.beginPath();let x=r()*w,y=r()*h;c.moveTo(x,y);c.lineTo(x+(r()-0.5)*160*u,y+(r()-0.5)*160*u);c.stroke()}
+   for(let i=0;i<60;i++){const x=r()*w,y=r()*h,s=(2+r()*4)*u;c.fillStyle=`rgba(255,255,255,${0.3+r()*0.5})`;c.beginPath();c.moveTo(x,y-s);c.lineTo(x+s*0.3,y-s*0.3);c.lineTo(x+s,y);c.lineTo(x+s*0.3,y+s*0.3);c.lineTo(x,y+s);c.lineTo(x-s*0.3,y+s*0.3);c.lineTo(x-s,y);c.lineTo(x-s*0.3,y-s*0.3);c.closePath();c.fill()}},
+ "noise grain"(c,w,h,r){c.fillStyle=S.base;c.fillRect(0,0,w,h);const sw=Math.ceil(w/3),sh=Math.ceil(h/3);const t=mkCanvas(sw,sh);const tc=t.getContext("2d");const img=tc.createImageData(sw,sh);const A=rgb(S.accent),D=rgb(S.detail);
+   for(let i=0;i<img.data.length;i+=4){const v=r();const col=v<0.5?A:D;const a=(v*160)|0;img.data[i]=col[0];img.data[i+1]=col[1];img.data[i+2]=col[2];img.data[i+3]=a}
+   tc.putImageData(img,0,0);c.imageSmoothingEnabled=false;c.drawImage(t,0,0,w,h);c.imageSmoothingEnabled=true}
+};
+const DETAIL={
+ rust(c,w,h,r){const n=40+S.intensity*3.4;for(let i=0;i<n;i++){const x=r()*w,y=r()*h,rad=w*(0.01+r()*0.05)*(0.5+S.intensity/90);softBlob(c,x,y,rad,r()<0.72?S.accent:S.detail,0.16+r()*0.30)}
+   speckle(c,w,h,r,1600,[shade(S.accent,0.6),shade(S.accent,1.25),"#241a12"],1.7*(w/1000),0.4);
+   for(let i=0;i<14;i++){const x=r()*w,y=r()*h;c.strokeStyle=rgba(S.accent,0.35);c.lineWidth=1.4*(w/1000);c.beginPath();c.moveTo(x,y);c.lineTo(x+(r()-0.5)*30*(w/1000),y+r()*90*(w/1000));c.stroke()}},
+ marble(c,w,h,r){const veins=4+(S.intensity/16|0);const vein=(x0,col,strength)=>{const pts=[];let x=x0,y=-12;const drift=(r()-0.5)*w*0.0035;pts.push([x,y]);while(y<h+12){y+=h/34;x+=drift+(r()-0.5)*w*0.02;pts.push([x,y])}
+     const passes=[[7,0.07],[3,0.15],[1.1,0.38]];for(const [lw,al] of passes){c.strokeStyle=rgba(col,al*strength);c.lineWidth=lw*(w/1000);c.lineJoin="round";c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let k=1;k<pts.length-1;k++){const mx=(pts[k][0]+pts[k+1][0])/2,my=(pts[k][1]+pts[k+1][1])/2;c.quadraticCurveTo(pts[k][0],pts[k][1],mx,my)}c.stroke()}
+     if(r()<0.7){const bx=pts[(pts.length/2)|0][0],by=pts[(pts.length/2)|0][1];c.strokeStyle=rgba(col,0.20*strength);c.lineWidth=0.9*(w/1000);c.beginPath();c.moveTo(bx,by);c.quadraticCurveTo(bx+w*0.06,by+h*0.1,bx+w*(0.1+r()*0.08),by+h*0.24);c.stroke()}};
+   for(let i=0;i<veins;i++){vein(r()*w,r()<0.65?S.detail:S.accent,i<2?1:0.45+r()*0.3)}},
+ wood(c,w,h,r){for(let i=0;i<46;i++)wavyLine(c,w,r()*h,r,S.accent,0.10+r()*0.12,2.2*(w/1000)*(S.scale/100),1*(w/1000))},
+ leather(c,w,h,r){speckle(c,w,h,r,3400,[shade(S.base,0.6),shade(S.base,1.25)],1.1*(w/1000),0.28)},
+ stone(c,w,h,r){speckle(c,w,h,r,3000,[shade(S.base,0.62),shade(S.base,1.35)],1.3*(w/1000),0.3)},
+ concrete(c,w,h,r){speckle(c,w,h,r,3800,[shade(S.base,0.66),shade(S.base,1.3)],1.3*(w/1000),0.3)},
+ _grain(c,w,h,r){speckle(c,w,h,r,600+S.intensity*46,[shade(S.base,0.62),shade(S.base,1.38),S.detail],1.3*(w/1000),0.16+S.intensity/300)}
+};
+const OVERLAY_PAINT={
+ "ink splatter"(c,w,h,r){const n=8+S.coverage*1.5;const shapes=[];for(let i=0;i<n;i++){const x=r()*w,y=r()*h,rad=(3+r()*15)*(w/1000)*(S.scale/100),al=0.8+r()*0.2;const verts=[];const nv=9+(r()*4|0);for(let k=0;k<nv;k++)verts.push(0.55+r()*0.75);const drops=[];const dr=5+(r()*8|0);for(let k=0;k<dr;k++){const a=r()*Math.PI*2,d=rad*(1.3+r()*2.2);drops.push([Math.cos(a)*d,Math.sin(a)*d,rad*(0.08+r()*0.22)])}const drip=r()<0.4?[ (r()-0.5)*rad*0.5, rad*(2+r()*3), rad*0.16]:null;shapes.push({x,y,rad,al,verts,drops,drip})}
+   const dot=s=>{c.fillStyle=rgba(S.ovColor,s.al);c.beginPath();const nv=s.verts.length;for(let k=0;k<=nv;k++){const a=k/nv*Math.PI*2,rr=s.rad*s.verts[k%nv];const px=s.x+Math.cos(a)*rr,py=s.y+Math.sin(a)*rr;k?c.lineTo(px,py):c.moveTo(px,py)}c.closePath();c.fill();
+     for(const [dx,dy,rr] of s.drops){c.beginPath();c.arc(s.x+dx,s.y+dy,rr,0,7);c.fill()}
+     if(s.drip){c.strokeStyle=rgba(S.ovColor,s.al*0.9);c.lineWidth=Math.max(1,s.drip[2]);c.lineCap="round";c.beginPath();c.moveTo(s.x,s.y);c.lineTo(s.x+s.drip[0],s.y+s.drip[1]);c.stroke()}};
+   for(const s of shapes){if(S.seamless){for(const ox of[-w,0,w])for(const oy of[-h,0,h])dot({x:s.x+ox,y:s.y+oy,rad:s.rad,al:s.al,verts:s.verts,drops:s.drops,drip:s.drip})}else dot(s)}
+   const sp=60+S.coverage*3;for(let i=0;i<sp;i++){c.fillStyle=rgba(S.ovColor,0.3+r()*0.5);c.beginPath();c.arc(r()*w,r()*h,(0.6+r()*1.4)*(w/1000),0,7);c.fill()}},
+ "brush strokes"(c,w,h,r){const n=5+S.coverage*0.9;for(let i=0;i<n;i++){const x=r()*w,y=r()*h,len=w*(0.2+r()*0.45),ang=(r()-0.5)*0.7,wd=(10+r()*26)*(w/1000)*(S.scale/100);c.save();c.translate(x,y);c.rotate(ang);
+   for(let b=0;b<9;b++){c.strokeStyle=rgba(S.ovColor,(0.10+r()*0.22)*(1-Math.abs(b-4)/6));c.lineWidth=wd/7;c.beginPath();c.moveTo(-len/2,(b-4)*wd/9);c.quadraticCurveTo(0,(b-4)*wd/9+(r()-0.5)*8,len/2,(b-4)*wd/9+(r()-0.5)*5);c.stroke()}c.restore()}},
+ scratches(c,w,h,r){const n=30+S.coverage*3.6;const lines=[];for(let i=0;i<n;i++){lines.push({x:r()*w,y:r()*h,len:(8+r()*r()*64)*(w/1000)*(S.scale/100),a:r()*Math.PI,bend:(r()-0.5)*0.35,al:0.14+r()*0.55,lw:(0.6+r()*1.1)*(w/1000)})}
+   const draw=(ox,oy)=>{for(const L of lines){c.strokeStyle=rgba(S.ovColor,L.al);c.lineWidth=L.lw;c.beginPath();const ex=L.x+ox+Math.cos(L.a)*L.len,ey=L.y+oy+Math.sin(L.a)*L.len;c.moveTo(L.x+ox,L.y+oy);c.quadraticCurveTo(L.x+ox+Math.cos(L.a)*L.len/2-Math.sin(L.a)*L.bend*L.len,L.y+oy+Math.sin(L.a)*L.len/2+Math.cos(L.a)*L.bend*L.len,ex,ey);c.stroke()}};
+   if(S.seamless){for(const ox of[-w,0,w])for(const oy of[-h,0,h])draw(ox,oy)}else draw(0,0)},
+ distress(c,w,h,r){const n=200+S.coverage*22;for(let i=0;i<n;i++){const x=r()*w,y=r()*h,s=(1+r()*5)*(w/1000);c.fillStyle=rgba(S.ovColor,0.14+r()*0.4);c.fillRect(x,y,s,s*(0.4+r()))}
+   for(let i=0;i<26;i++)softBlob(c,r()*w,r()*h,w*(0.03+r()*0.1),S.ovColor,0.05+r()*0.09)},
+ dust(c,w,h,r){const n=120+S.coverage*8;for(let i=0;i<n;i++){const x=r()*w,y=r()*h,s=(0.8+r()*2.6)*(w/1000);c.fillStyle=rgba(S.ovColor,0.12+r()*0.4);c.beginPath();c.arc(x,y,s,0,7);c.fill()}
+   for(let i=0;i<12;i++)softBlob(c,r()*w,r()*h,w*(0.02+r()*0.05),S.ovColor,0.05)},
+ "vignette grunge"(c,w,h,r){const g=c.createRadialGradient(w/2,h/2,Math.min(w,h)*0.32,w/2,h/2,Math.max(w,h)*0.72);g.addColorStop(0,rgba(S.ovColor,0));g.addColorStop(1,rgba(S.ovColor,0.34+S.coverage/160));c.fillStyle=g;c.fillRect(0,0,w,h);
+   for(let i=0;i<70;i++){const edge=r();const x=edge<0.5?r()*w:(r()<0.5?r()*w*0.06:w-r()*w*0.06);const y=edge<0.5?(r()<0.5?r()*h*0.06:h-r()*h*0.06):r()*h;softBlob(c,x,y,w*(0.02+r()*0.07),S.ovColor,0.10+r()*0.16)}},
+ "halftone grain"(c,w,h,r){let gap=Math.max(6,15*(S.scale/100))*(w/1000);const nx=Math.max(4,Math.round(w/gap));gap=w/nx;const ny=Math.max(4,Math.round(h/gap));const gy=h/ny;const maxR=gap*0.42;
+   for(let i=0;i<ny;i++)for(let j=0;j<nx;j++){const x=j*gap+gap/2+(i%2?gap/2:0),y=i*gy+gy/2;const t=0.3+0.7*Math.abs(Math.sin(x*0.004+r()*0.6)*Math.cos(y*0.004));c.fillStyle=rgba(S.ovColor,(0.25+S.coverage/160)*t);c.beginPath();c.arc(x%w,y,maxR*t,0,7);c.fill()}},
+ cracks(c,w,h,r){const n=3+(S.coverage/16|0);const branch=(x,y,a,len,wd)=>{if(len<8||wd<0.3)return;c.strokeStyle=rgba(S.ovColor,0.55);c.lineWidth=wd;c.beginPath();c.moveTo(x,y);const nx=x+Math.cos(a)*len,ny=y+Math.sin(a)*len;c.lineTo(nx,ny);c.stroke();branch(nx,ny,a+(r()-0.5)*0.8,len*0.72,wd*0.7);if(r()<0.6)branch(nx,ny,a+(r()-0.5)*1.4,len*0.5,wd*0.6)};
+   for(let i=0;i<n;i++)branch(r()*w,r()*h,r()*Math.PI*2,h*(0.16+r()*0.2),2.2*(w/1000))}
+};
+/* ================= Render ================= */
+function paintLayer(id,w,h){
+  const cv=mkCanvas(w,h),c=cv.getContext("2d");
+  if(id==="base"){const r=rngFrom(S.seed,"base:"+S.family);(BASE[S.family]||BASE.wood)(c,w,h,r)}
+  else if(id==="detail"){const r=rngFrom(S.seed,"detail:"+S.family);const f=DETAIL[S.family]||DETAIL._grain;c.save();c.globalAlpha=0.35+S.intensity/130;f(c,w,h,r);c.restore()}
+  else if(id==="overlay"&&S.overlay!=="none"){const r=rngFrom(S.seed,"ov:"+S.overlay);const cvv=OVERLAY_PAINT[S.overlay];c.save();c.globalAlpha=0.4+S.coverage/110;cvv(c,w,h,r);c.restore()}
+  return cv;
+}
+function renderComposite(w,h){
+  const out=mkCanvas(w,h),c=out.getContext("2d");
+  const order=[...S.layers].reverse();
+  for(const L of order){if(!L.visible||L.opacity<=0)continue;const cv=paintLayer(L.id,w,h);c.save();c.globalAlpha=L.opacity/100;c.drawImage(cv,0,0);c.restore()}
+  if(S.text){c.save();const fs=h*0.11;c.font=`700 ${fs}px "${S.font}", sans-serif`;c.textAlign="center";c.textBaseline="middle";c.fillStyle=rgba(S.detail,0.92);c.shadowColor="rgba(0,0,0,0.25)";c.shadowBlur=fs*0.06;c.fillText(S.text,w/2,h/2);c.restore()}
+  return out;
+}
+let darkPreview=false;
+function renderStage(){const st=document.getElementById("stage");const cv=renderComposite(st.width,st.height);const c=st.getContext("2d");c.clearRect(0,0,st.width,st.height);if(darkPreview&&S.overlay!=="none"&&false){}c.drawImage(cv,0,0);syncDetails()}
+function canvasHash(cv){const c=mkCanvas(48,32);c.getContext("2d").drawImage(cv,0,0,48,32);return c.toDataURL()}
+/* ================= Metadata ================= */
+const KW_POOL=["texture background","seamless pattern","surface texture","abstract background","grunge texture","vintage texture","backdrop","wallpaper","design element","overlay","transparent overlay","distress effect","rough surface","material texture","digital paper","scrapbook paper","web background","presentation background","banner background","copy space","full frame","close up","detail","pattern","artistic","creative","decorative","stylish","elegant","industrial","rustic","natural","organic","dark background","textured surface","high resolution","stock texture","background image","surface detail","aged","weathered","worn","art resource","graphic resource","design resource"];
+function buildMeta(){
+  const fam=FAM_LABEL[S.family];const words=[fam.toLowerCase()+" texture",S.family+" background",S.family+" surface",S.family+" texture background"];
+  if(S.overlay!=="none")words.push(S.overlay+" overlay",S.overlay+" texture","transparent "+S.overlay);
+  if(S.seamless)words.push("seamless "+S.family,"tileable pattern","seamless texture");
+  const all=[...new Set(words.concat(KW_POOL))].slice(0,45);
+  while(all.length<45)all.push("texture "+all.length);
+  return {title:`${fam} Texture Background${S.overlay!=="none"?" with "+S.overlay+" overlay":""}${S.seamless?" — Seamless":""}`,
+    desc:`Full-frame ${fam.toLowerCase()} texture${S.overlay!=="none"?` with a transparent ${S.overlay} overlay effect`:""}, procedurally generated at high resolution. Ideal as a background, backdrop, wallpaper or design element for print and web projects.`,
+    kw:all};
+}
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let undoStack=[],redoStack=[];
+function snapshot(){undoStack.push(JSON.stringify(S));if(undoStack.length>60)undoStack.shift();redoStack=[]}
+function restore(json){S=JSON.parse(json);syncControls();renderStage();renderLayers()}
+/* ---------- controls sync ---------- */
+function setColor(pair,v){$(pair[0]).value=v;$(pair[1]).value=v}
+function syncControls(){
+  $("family").value=S.family;$("overlay").value=S.overlay;
+  setColor(["cBase","hBase"],S.base);setColor(["cAccent","hAccent"],S.accent);setColor(["cDetail","hDetail"],S.detail);setColor(["cOverlay","hOverlay"],S.ovColor);
+  $("rScale").value=clamp(S.scale,20,400);$("nScale").value=S.scale;$("oScale").textContent=S.scale+"%";
+  $("rInt").value=S.intensity;$("nInt").value=S.intensity;$("oInt").textContent=S.intensity;
+  $("rCov").value=S.coverage;$("nCov").value=S.coverage;$("oCov").textContent=S.coverage;
+  $("nSeed").value=S.seed;$("chkSeam").checked=S.seamless;
+  $("expW").value=S.expW;$("expH").value=S.expH;$("txtVal").value=S.text;$("fontSearch").value=S.font==="Poppins"?"":S.font;
+  document.querySelectorAll("#fmtTabs button").forEach(b=>b.classList.toggle("on",b.dataset.fmt===S.fmt));
+  const meta=buildMeta();$("metaTitle").value=meta.title;$("metaDesc").value=meta.desc;$("metaKw").value=meta.kw.join(", ");$("kwCount").textContent=meta.kw.length;
+  if(!$("fileName").value)$("fileName").value="texture-"+S.family.replace(/ /g,"-")+(S.overlay!=="none"?"-"+S.overlay.replace(/ /g,"-"):"");
+}
+function syncDetails(){
+  const lay=S.layers.filter(l=>l.visible).length;
+  $("details").innerHTML=`<b>Family:</b> ${FAM_LABEL[S.family]}<br><b>Overlay:</b> ${S.overlay}<br><b>Seed:</b> ${S.seed} · <b>Scale:</b> ${S.scale}% · <b>Detail:</b> ${S.intensity} · <b>Coverage:</b> ${S.coverage}<br><b>Seamless:</b> ${S.seamless?"on":"off"} · <b>Layers visible:</b> ${lay}/${S.layers.length}<br><b>Export:</b> ${S.expW}×${S.expH} ${S.fmt.toUpperCase()}`;
+}
+/* ---------- layers UI ---------- */
+let selLayer="base";
+function renderLayers(){
+  const box=$("layers");box.innerHTML="";
+  S.layers.forEach((L,idx)=>{
+    const d=document.createElement("div");d.className="layer"+(L.id===selLayer?" sel":"");
+    d.innerHTML=`<div class="lrow"><span class="lname">${L.name}</span>
+      <button data-a="vis" title="Show/hide">${L.visible?"👁":"—"}</button>
+      <button data-a="up" ${idx===0?"disabled":""}>↑</button><button data-a="dn" ${idx===S.layers.length-1?"disabled":""}>↓</button>
+      <button data-a="del" ${L.id==="base"?"disabled title='Base cannot be deleted'":""}>✕</button></div>
+      <input type="range" min="0" max="100" value="${L.opacity}">`;
+    d.querySelector(".lname").onclick=()=>{selLayer=L.id;renderLayers()};
+    d.querySelectorAll("button").forEach(b=>b.onclick=()=>{snapshot();
+      if(b.dataset.a==="vis")L.visible=!L.visible;
+      if(b.dataset.a==="del"){S.layers=S.layers.filter(x=>x.id!==L.id)}
+      if(b.dataset.a==="up"&&idx>0){[S.layers[idx-1],S.layers[idx]]=[S.layers[idx],S.layers[idx-1]]}
+      if(b.dataset.a==="dn"&&idx<S.layers.length-1){[S.layers[idx+1],S.layers[idx]]=[S.layers[idx],S.layers[idx+1]]}
+      renderLayers();renderStage()});
+    d.querySelector("input").oninput=e=>{L.opacity=+e.target.value;renderStage()};
+    d.querySelector("input").onchange=()=>snapshotPushOnly();
+    box.appendChild(d);
+  });
+}
+function snapshotPushOnly(){/* opacity drags snapshot on release via change */ }
+/* ---------- events ---------- */
+function bindColor(cid,hid,key){const upd=v=>{if(/^#?[0-9a-f]{6}$/i.test(v)||/^#?[0-9a-f]{3}$/i.test(v)){snapshot();S[key]=hx(v.replace('#',''));setColor([cid,hid],S[key]);renderStage()}};
+  $(cid).addEventListener("input",e=>upd(e.target.value));$(hid).addEventListener("change",e=>upd(e.target.value))}
+bindColor("cBase","hBase","base");bindColor("cAccent","hAccent","accent");bindColor("cDetail","hDetail","detail");bindColor("cOverlay","hOverlay","ovColor");
+$("family").onchange=e=>{snapshot();S.family=e.target.value;syncControls();renderStage()};
+$("overlay").onchange=e=>{snapshot();S.overlay=e.target.value;syncControls();renderStage()};
+function bindPair(rid,nid,oid,key,fmt){const set=v=>{snapshot();S[key]=clamp(Math.round(+v||0),0,2000);syncControls();renderStage()};$(rid).addEventListener("change",e=>set(e.target.value));$(nid).addEventListener("change",e=>set(e.target.value))}
+bindPair("rScale","nScale","oScale","scale");bindPair("rInt","nInt","oInt","intensity");bindPair("rCov","nCov","oCov","coverage");
+$("nSeed").onchange=e=>{snapshot();S.seed=+e.target.value||1;renderStage()};
+$("btnSeed").onclick=()=>{snapshot();S.seed=1+Math.floor(Math.random()*99999);$("nSeed").value=S.seed;renderStage()};
+$("chkSeam").onchange=e=>{snapshot();S.seamless=e.target.checked;renderStage()};
+$("expW").onchange=e=>{S.expW=clamp(+e.target.value||6000,200,8000);syncDetails()};
+$("expH").onchange=e=>{S.expH=clamp(+e.target.value||4000,200,8000);syncDetails()};
+$("txtVal").onchange=e=>{snapshot();S.text=e.target.value;renderStage()};
+document.querySelectorAll("#fmtTabs button").forEach(b=>b.onclick=()=>{S.fmt=b.dataset.fmt;syncControls()});
+$("btnUndo").onclick=()=>{if(!undoStack.length)return;redoStack.push(JSON.stringify(S));restore(undoStack.pop())};
+$("btnRedo").onclick=()=>{if(!redoStack.length)return;undoStack.push(JSON.stringify(S));restore(redoStack.pop())};
+$("btnGen").onclick=()=>{const {st,found}=parsePrompt($("prompt").value);snapshot();Object.assign(S,st);showChips(found);syncControls();renderLayers();renderStage()};
+$("btnRandom").onclick=()=>{snapshot();S.family=FAMILIES[Math.floor(Math.random()*FAMILIES.length)];S.overlay=OVERLAYS[Math.floor(Math.random()*OVERLAYS.length)];S.seed=1+Math.floor(Math.random()*99999);syncControls();renderLayers();renderStage()};
+function showChips(found){$("chips").innerHTML=found.chips.map(c=>`<span class="chip">${c}</span>`).join("");$("chipsWarn").innerHTML=found.warn.length?found.warn.map(c=>`<span class="chip warn">Not understood: ${c}</span>`).join(""):""}
+$("btnRefine").onclick=()=>{const {st,changes}=parseRefine($("refine").value);
+  if(!changes.length){$("refineMsg").textContent="I could not map that refine to a control — try words like: more rust, darker, less grain, bigger pattern, more coverage.";return}
+  snapshot();Object.assign(S,st);$("refineMsg").textContent="Refine applied: "+changes.join(", ")+". Nothing else was changed.";syncControls();renderLayers();renderStage()};
+$("btnTile").onclick=()=>{const t=500;const tile=renderComposite(t,t);const out=mkCanvas(t*2,t*2);const c=out.getContext("2d");c.drawImage(tile,0,0);c.drawImage(tile,t,0);c.drawImage(tile,0,t);c.drawImage(tile,t,t);const st=$("stage");st.width=t*2;st.height=t*2;st.getContext("2d").drawImage(out,0,0);$("stageNote").textContent="2×2 tile proof — check the seams. Press Generate or change any control to return to the normal preview."};
+$("btnBgToggle").onclick=e=>{darkPreview=!darkPreview;$("stage").style.background=darkPreview?"#26282d":"";e.target.textContent=darkPreview?"Preview on checker":"Preview on dark"};
+/* swatches */
+["#8a5a2b","#a4502a","#33526e","#232323","#8d8578","#c9a227","#4a7c3a","#d8c6a5","#5b3a6e","#f4f1ea","#7a4a56","#2e4a2e"].forEach(col=>{const s=document.createElement("span");s.className="sw";s.style.background=col;s.title=col+" → base";s.onclick=()=>{snapshot();S.base=col;syncControls();renderStage()};$("swatches").appendChild(s)});
+/* fonts */
+$("fontSearch").addEventListener("input",e=>{const q=e.target.value.toLowerCase();const list=$("fontList");if(q.length<2||typeof FONT_INDEX==="undefined"){list.style.display="none";return}
+  const hits=FONT_INDEX.filter(f=>f.split(":")[0].toLowerCase().includes(q)).slice(0,14);if(!hits.length){list.style.display="none";return}
+  list.innerHTML="";hits.forEach(f=>{const name=f.split(":")[0];const d=document.createElement("div");d.textContent=name;d.onclick=async()=>{list.style.display="none";$("fontMsg").textContent="Loading "+name+"…";const ok=await loadFontByName(name);if(ok){snapshot();S.font=name;$("fontMsg").textContent=name+" loaded and applied to the text layer.";renderStage()}else $("fontMsg").textContent="Could not load "+name+" from the font CDN — check the name or upload a .ttf/.otf. It was NOT swapped for another font."};list.appendChild(d)});list.style.display="block"});
+$("btnFontLoad").onclick=async()=>{const name=$("fontName").value;$("fontMsg").textContent="Loading "+name+"…";const ok=await loadFontByName(name);if(ok){snapshot();S.font=name;$("fontMsg").textContent=name+" loaded.";renderStage()}else $("fontMsg").textContent="Could not load \""+name+"\" — not swapped; try the search list or upload the file."};
+$("fontFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const buf=await f.arrayBuffer();const fam=f.name.replace(/\.(ttf|otf)$/i,"");const ff=new FontFace(fam,buf);await ff.load();document.fonts.add(ff);snapshot();S.font=fam;$("fontMsg").textContent="Uploaded font \""+fam+"\" applied.";renderStage()});
+/* ---------- export ---------- */
+function download(url,name){const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$("btnExport").onclick=()=>{
+  const name=($("fileName").value||"texture").replace(/[^\w\- ]/g,"").trim()||"texture";
+  if(S.fmt==="overlay"){const cv=paintLayer("overlay",S.expW,S.expH);const L=S.layers.find(x=>x.id==="overlay");const out=mkCanvas(S.expW,S.expH);const c=out.getContext("2d");if(L&&L.visible){c.globalAlpha=L.opacity/100;c.drawImage(cv,0,0)}download(out.toDataURL("image/png"),name+"-overlay.png");return}
+  const cv=renderComposite(S.expW,S.expH);
+  if(S.fmt==="jpg"){const out=mkCanvas(S.expW,S.expH);const c=out.getContext("2d");c.fillStyle="#ffffff";c.fillRect(0,0,S.expW,S.expH);c.drawImage(cv,0,0);download(out.toDataURL("image/jpeg",0.92),name+".jpg")}
+  else download(cv.toDataURL("image/png"),name+".png");
+};
+$("btnCsv").onclick=()=>{const meta=buildMeta();const esc=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const csv="filename,title,description,keywords\n"+esc(($("fileName").value||"texture")+".png")+","+esc($("metaTitle").value)+","+esc($("metaDesc").value)+","+esc($("metaKw").value)+"\n";
+  download(URL.createObjectURL(new Blob([csv],{type:"text/csv"})),"metadata.csv")};
+/* ---------- init ---------- */
+(function init(){
+  const fsel=$("family");FAMILIES.forEach(f=>{const o=document.createElement("option");o.value=f;o.textContent=FAM_LABEL[f];fsel.appendChild(o)});
+  const osel=$("overlay");OVERLAYS.forEach(o=>{const op=document.createElement("option");op.value=o;op.textContent=o[0].toUpperCase()+o.slice(1);osel.appendChild(op)});
+  syncControls();renderLayers();renderStage();
+})();
+/* test hooks */
+window.TB={get S(){return S},setState(o){S=Object.assign(defaultState(),o)},parsePrompt,parseRefine,renderComposite,paintLayer,buildMeta,renderStage,loadFontByName,
+  applyPrompt(t){const {st,found}=parsePrompt(t);Object.assign(S,st);syncControls();renderLayers();renderStage();return found},
+  applyRefine(t){const {st,changes}=parseRefine(t);Object.assign(S,st);syncControls();renderStage();return changes}};
+</script>
+</body>
+</html>
